@@ -30,6 +30,8 @@ use core\hook\output\before_standard_head_html_generation;
 use core_user\hook\extend_user_menu;
 use core_user\hook\extend_default_homepage;
 use core\hook\navigation\primary_extend;
+use core\navigation\views\primary;
+use core\url;
 use local_moderncommerce\services\access_service;
 use local_moderncommerce\services\admin_access_service;
 use local_moderncommerce\services\commerce_settings_service;
@@ -249,8 +251,7 @@ class callbacks {
     }
 
     /**
-     * Customise the primary navigation: hide selected core nodes, add the learner
-     * dashboard link for logged-in users, and add the admin link for managers.
+     * Customise the primary navigation and add links to the commerce pages.
      *
      * @param primary_extend $hook The hook instance.
      */
@@ -260,18 +261,14 @@ class callbacks {
         // Hide selected core primary navigation nodes (mirrors theme-level node hiding).
         // The hook fires after core has added the home/myhome/mycourses/siteadminnode nodes,
         // so we can find them by their node key and remove them.
-        $hidden = get_config('local_moderncommerce', 'hideprimarynavitems');
-        if (!empty($hidden)) {
-            foreach (explode(',', $hidden) as $key) {
-                $key = trim($key);
-                if ($key === '') {
-                    continue;
-                }
-                if ($node = $primaryview->find($key, null)) {
-                    $node->remove();
-                }
+        $hidden = array_map('trim', explode(',', (string)get_config('local_moderncommerce', 'hideprimarynavitems')));
+        foreach ($hidden as $key) {
+            if ($key !== '' && $key !== commerce_settings_service::STORE_NAV_ITEM && ($node = $primaryview->find($key, null))) {
+                $node->remove();
             }
         }
+
+        self::configure_store_navigation($primaryview, in_array(commerce_settings_service::STORE_NAV_ITEM, $hidden, true));
 
         // Add the learner dashboard link for all logged-in (non-guest) users.
         if (isloggedin() && !isguestuser()) {
@@ -303,6 +300,83 @@ class callbacks {
                 null,
                 'ccpadmin'
             );
+        }
+    }
+
+    /**
+     * Update an existing storefront link in Moodle's custom menu or add a primary navigation node.
+     *
+     * @param primary $primaryview Primary navigation view.
+     * @param bool $hidden Whether the storefront link should be hidden.
+     */
+    private static function configure_store_navigation(primary $primaryview, bool $hidden): void {
+        global $CFG;
+
+        $storeurl = new url(self::CATALOG_HOMEPAGE);
+        $label = trim((string)get_config('local_moderncommerce', 'storenavlabel'));
+        $found = false;
+        if (!empty($CFG->custommenuitems)) {
+            $lines = [];
+            $promotechildren = false;
+            foreach (explode("\n", $CFG->custommenuitems) as $line) {
+                $item = trim($line);
+                if ($item === '' || str_starts_with($item, '-')) {
+                    $lines[] = $promotechildren && $item !== '' ? substr($item, 1) : $line;
+                    continue;
+                }
+
+                $promotechildren = false;
+                $parts = explode('|', $item, 3);
+                if (!self::is_store_menu_url(trim($parts[1] ?? ''), $storeurl)) {
+                    $lines[] = $line;
+                    continue;
+                }
+
+                $found = true;
+                if ($hidden) {
+                    $promotechildren = true;
+                    continue;
+                }
+                if ($label !== '') {
+                    // Keep label punctuation from being interpreted as menu syntax.
+                    $parts[0] = strtr($label, ['|' => '&#124;', '-' => '&#45;', '#' => '&#35;', "\r" => ' ', "\n" => ' ']);
+                    $line = implode('|', $parts);
+                }
+                $lines[] = $line;
+            }
+            // Moodle merges its custom menu after this hook. Apply changes to the current request only.
+            $CFG->custommenuitems = implode("\n", $lines);
+        }
+
+        if (!$hidden && !$found) {
+            $primaryview->add(
+                format_string($label !== '' ? $label : get_string('storenavlabel_default', 'local_moderncommerce')),
+                $storeurl,
+                \navigation_node::TYPE_CUSTOM,
+                null,
+                commerce_settings_service::STORE_NAV_ITEM
+            );
+        }
+    }
+
+    /**
+     * Check whether a custom menu URL points to the unfiltered local storefront.
+     *
+     * @param string $target Custom menu URL.
+     * @param url $storeurl Local storefront URL.
+     * @return bool
+     */
+    private static function is_store_menu_url(string $target, url $storeurl): bool {
+        if (!str_contains($target, '/local/moderncommerce')) {
+            return false;
+        }
+
+        try {
+            $targeturl = new url($target);
+            return $targeturl->get_path() === $targeturl->get_path(false) &&
+                ($storeurl->compare($targeturl) || (new url(dirname(self::CATALOG_HOMEPAGE)))->compare($targeturl));
+        } catch (\moodle_exception $exception) {
+            return false;
         }
     }
 

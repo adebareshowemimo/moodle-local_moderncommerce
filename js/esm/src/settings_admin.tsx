@@ -69,6 +69,7 @@ type Values = {
     zipcode_field: string;
     adminnavlabel: string;
     learnernavlabel: string;
+    storenavlabel: string;
     hideprimarynavitems: string[];
     navbar_cart_position: string;
     notification_position: string;
@@ -126,6 +127,7 @@ type Form = {
     zipcode_field: string;
     adminnavlabel: string;
     learnernavlabel: string;
+    storenavlabel: string;
     hideprimarynavitems: string[];
     navbar_cart_position: string;
     notification_position: string;
@@ -189,7 +191,7 @@ const FIELD_TAB: Record<string, string> = {
     contact_info_enabled: "checkout",
     phone_field: "checkout", address_field: "checkout", city_field: "checkout",
     state_field: "checkout", country_field: "checkout", zipcode_field: "checkout",
-    adminnavlabel: "navigation", learnernavlabel: "navigation", hideprimarynavitems: "navigation",
+    adminnavlabel: "navigation", learnernavlabel: "navigation", storenavlabel: "navigation", hideprimarynavitems: "navigation",
     navbar_cart_position: "navigation",
     notification_position: "notifications", notification_autodismiss: "notifications",
     reviews_enabled: "reviews",
@@ -248,6 +250,7 @@ const valuesToForm = (v: Values): Form => ({
     zipcode_field: v.zipcode_field,
     adminnavlabel: v.adminnavlabel,
     learnernavlabel: v.learnernavlabel,
+    storenavlabel: v.storenavlabel ?? "",
     hideprimarynavitems: [...v.hideprimarynavitems],
     navbar_cart_position: v.navbar_cart_position,
     notification_position: v.notification_position,
@@ -284,6 +287,7 @@ const formToArgs = (form: Form) => ({
     zipcode_field: form.zipcode_field,
     adminnavlabel: form.adminnavlabel,
     learnernavlabel: form.learnernavlabel,
+    storenavlabel: form.storenavlabel,
     hideprimarynavitems: form.hideprimarynavitems,
     navbar_cart_position: form.navbar_cart_position,
     notification_position: form.notification_position,
@@ -384,6 +388,7 @@ export default function SettingsAdmin({
             receipt_prefix: maxLength(20, t("error:maxlength")),
             adminnavlabel: maxLength(50, t("error:maxlength")),
             learnernavlabel: maxLength(50, t("error:maxlength")),
+            storenavlabel: maxLength(50, t("error:maxlength")),
             notification_autodismiss: [integer(t("error:invalidinteger")), min(0, t("error:minvalue"))],
             payment_max_retries: [
                 integer(t("error:invalidinteger")), min(0, t("error:minvalue")), max(10, t("error:maxvalue")),
@@ -655,6 +660,7 @@ export default function SettingsAdmin({
                         <div className={mcClasses("mc-product-form__grid")}>
                             {textField("adminnavlabel", labels.adminnavlabel)}
                             {textField("learnernavlabel", labels.learnernavlabel)}
+                            {textField("storenavlabel", labels.storenavlabel, "text", {placeholder: labels.storenavlabel_default})}
                             {selectField("navbar_cart_position", labels.navbarcartposition, data.navbarcartpositionoptions)}
                         </div>
                         {checkboxGroupField("hideprimarynavitems", labels.hideprimarynavitems, data.navitemoptions)}

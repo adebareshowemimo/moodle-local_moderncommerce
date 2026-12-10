@@ -527,7 +527,15 @@ if ($hassiteconfig) {
         PARAM_TEXT
     ));
 
-    // Hide selected core primary navigation nodes for all users.
+    $navsettings->add(new admin_setting_configtext(
+        'local_moderncommerce/storenavlabel',
+        get_string('storenavlabel', 'local_moderncommerce'),
+        get_string('storenavlabel_desc', 'local_moderncommerce'),
+        '',
+        PARAM_TEXT
+    ));
+
+    // Hide selected primary navigation nodes for all users.
     $navsettings->add(new admin_setting_configmulticheckbox(
         'local_moderncommerce/hideprimarynavitems',
         get_string('hideprimarynavitems', 'local_moderncommerce'),
@@ -538,6 +546,8 @@ if ($hassiteconfig) {
             'myhome' => get_string('myhome'),
             'mycourses' => get_string('mycourses'),
             'siteadminnode' => get_string('administrationsite'),
+            \local_moderncommerce\services\commerce_settings_service::STORE_NAV_ITEM =>
+                get_string('storenavlabel_default', 'local_moderncommerce'),
         ]
     ));
 

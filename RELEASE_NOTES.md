@@ -1,5 +1,20 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.1
+
+Moodle build `2026121000`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- Fixes the **My Certificates** count on the learner dashboard. The dashboard and Certificates tab now count the same issued Course Certificate records and exclude archived certificates.
+- Keeps the dashboard count for sites that use the Custom Certificate plugin without Course Certificate.
+
+## ModernCommerce 2.7.0
+
+Moodle build `2026120600`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- Rename the storefront link under **Commerce Settings → Navigation → Store navigation label**.
+- Hide the storefront link under **Hide primary navigation items**. The storefront remains accessible through its direct URL.
+- Apply the same settings to existing top-level Moodle custom menu links to the storefront and avoid adding a second link.
+
 ## ModernCommerce 2.6.2
 
 Moodle build `2026112701`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.

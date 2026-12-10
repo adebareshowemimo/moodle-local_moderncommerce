@@ -16,6 +16,8 @@
 
 namespace local_moderncommerce\output;
 
+use local_moderncommerce\services\learner_certificate_service;
+
 /**
  * Learner shell helper for rendering the learner dashboard shell with navigation.
  *
@@ -306,7 +308,7 @@ class learner_shell {
      * @return array
      */
     public function get_user_stats(): array {
-        global $CFG, $USER, $DB;
+        global $CFG, $USER;
 
         require_once($CFG->libdir . '/completionlib.php');
         require_once($CFG->libdir . '/enrollib.php');
@@ -323,28 +325,10 @@ class learner_shell {
             }
         }
 
-        // Get certificate count from Course Certificate records when available.
-        $certificatescount = 0;
-        if (
-            $DB->record_exists('modules', ['name' => 'coursecertificate'])
-            && $DB->get_manager()->table_exists(new \xmldb_table('tool_certificate_issues'))
-        ) {
-            $certificatescount = $DB->count_records_select(
-                'tool_certificate_issues',
-                'userid = :userid AND archived = :archived',
-                [
-                    'userid' => (int)$USER->id,
-                    'archived' => 0,
-                ]
-            );
-        } else if ($DB->get_manager()->table_exists(new \xmldb_table('customcert_issues'))) {
-            $certificatescount = $DB->count_records('customcert_issues', ['userid' => $USER->id]);
-        }
-
         return [
             'courses' => count($enrolledcourses),
             'completedcourses' => $completedcourses,
-            'certificates' => $certificatescount,
+            'certificates' => learner_certificate_service::count_for_user((int)$USER->id),
         ];
     }
 

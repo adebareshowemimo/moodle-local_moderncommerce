@@ -156,6 +156,8 @@ $settingsreactconfig = json_encode([
             'navigationsettingsdesc' => get_string('navigationsettings_desc', 'local_moderncommerce'),
             'adminnavlabel' => get_string('adminnavlabel', 'local_moderncommerce'),
             'learnernavlabel' => get_string('learnernavlabel', 'local_moderncommerce'),
+            'storenavlabel' => get_string('storenavlabel', 'local_moderncommerce'),
+            'storenavlabel_default' => get_string('storenavlabel_default', 'local_moderncommerce'),
             'hideprimarynavitems' => get_string('hideprimarynavitems', 'local_moderncommerce'),
             'navbarcartposition' => get_string('navbarcartposition', 'local_moderncommerce'),
             // Notifications.

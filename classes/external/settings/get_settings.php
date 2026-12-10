@@ -86,6 +86,7 @@ class get_settings extends external_api {
             'zipcode_field' => (string) $settings->zipcode_field,
             'adminnavlabel' => (string) $settings->adminnavlabel,
             'learnernavlabel' => (string) $settings->learnernavlabel,
+            'storenavlabel' => (string) $settings->storenavlabel,
             'hideprimarynavitems' => array_values($settings->hideprimarynavitems),
             'navbar_cart_position' => (string) $settings->navbar_cart_position,
             'notification_position' => (string) $settings->notification_position,
@@ -200,6 +201,7 @@ class get_settings extends external_api {
             'myhome' => get_string('myhome'),
             'mycourses' => get_string('mycourses'),
             'siteadminnode' => get_string('administrationsite'),
+            commerce_settings_service::STORE_NAV_ITEM => get_string('storenavlabel_default', 'local_moderncommerce'),
         ];
         $options = [];
         foreach (commerce_settings_service::nav_items() as $key) {
@@ -268,6 +270,7 @@ class get_settings extends external_api {
             'zipcode_field' => new external_value(PARAM_ALPHA, 'ZIP/postal code field visibility.'),
             'adminnavlabel' => new external_value(PARAM_TEXT, 'Admin nav label.'),
             'learnernavlabel' => new external_value(PARAM_TEXT, 'Learner nav label.'),
+            'storenavlabel' => new external_value(PARAM_TEXT, 'Store navigation label.'),
             'hideprimarynavitems' => new external_multiple_structure(
                 new external_value(PARAM_ALPHANUMEXT, 'Hidden navigation node key.')
             ),

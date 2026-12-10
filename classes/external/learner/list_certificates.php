@@ -30,8 +30,8 @@ use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use local_moderncommerce\services\learner_certificate_service;
 use moodle_url;
-use xmldb_table;
 
 /**
  * Returns the logged-in learner's Course Certificate records.
@@ -61,7 +61,7 @@ class list_certificates extends external_api {
         self::validate_context($context);
         require_capability('local/moderncommerce:viewcatalog', $context);
 
-        $available = self::is_coursecertificate_available();
+        $available = learner_certificate_service::course_certificate_available();
         $certificates = $available ? self::get_user_certificates((int)$USER->id) : [];
 
         return [
@@ -120,23 +120,6 @@ class list_certificates extends external_api {
             'expired' => new external_value(PARAM_BOOL, 'Whether certificate is expired.'),
             'viewurl' => new external_value(PARAM_RAW, 'View URL.'),
         ]);
-    }
-
-    /**
-     * Check whether Course Certificate data can be queried.
-     *
-     * @return bool
-     */
-    private static function is_coursecertificate_available(): bool {
-        global $DB;
-
-        try {
-            return $DB->record_exists('modules', ['name' => 'coursecertificate'])
-                && self::table_exists('tool_certificate_issues')
-                && self::table_exists('tool_certificate_templates');
-        } catch (\Exception $exception) {
-            return false;
-        }
     }
 
     /**
@@ -225,17 +208,5 @@ class list_certificates extends external_api {
      */
     private static function format_date(int $timestamp): string {
         return $timestamp > 0 ? userdate($timestamp, get_string('strftimedatefullshort', 'core_langconfig')) : '';
-    }
-
-    /**
-     * Check whether a database table exists.
-     *
-     * @param string $table Table name without braces.
-     * @return bool
-     */
-    private static function table_exists(string $table): bool {
-        global $DB;
-
-        return $DB->get_manager()->table_exists(new xmldb_table($table));
     }
 }

@@ -54,9 +54,14 @@ class commerce_settings_service {
     ];
 
     /**
-     * @var string[] Core primary-navigation node keys that may be hidden.
+     * @var string Storefront primary-navigation node key.
      */
-    private const NAV_ITEMS = ['home', 'myhome', 'mycourses', 'siteadminnode'];
+    public const STORE_NAV_ITEM = 'mcstore';
+
+    /**
+     * @var string[] Primary-navigation node keys that may be hidden.
+     */
+    private const NAV_ITEMS = ['home', 'myhome', 'mycourses', 'siteadminnode', self::STORE_NAV_ITEM];
 
     /**
      * @var string[] Old placeholder values that must not be shown in Boost navigation.
@@ -325,6 +330,7 @@ class commerce_settings_service {
             // Navigation.
             'adminnavlabel' => $adminnavlabel,
             'learnernavlabel' => $learnernavlabel,
+            'storenavlabel' => (string)get_config(self::COMPONENT, 'storenavlabel'),
             'hideprimarynavitems' => $hiddennav,
             'navbar_cart_position' => $navbarcartposition,
             // Notifications (floating toast).
@@ -624,6 +630,7 @@ class commerce_settings_service {
                 'zipcode_field' => $checkout['zipcode_field'],
                 'adminnavlabel' => $adminnavlabel,
                 'learnernavlabel' => $learnernavlabel,
+                ...(isset($data['storenavlabel']) ? ['storenavlabel' => trim((string)$data['storenavlabel'])] : []),
                 'hideprimarynavitems' => implode(',', $hiddennav),
                 'navbar_cart_position' => $navbarcartposition,
                 'notification_position' => $notifposition,

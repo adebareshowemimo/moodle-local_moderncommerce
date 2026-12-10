@@ -117,6 +117,7 @@ class save_settings extends external_api {
                 0
             ),
             'guest_checkout_enabled' => new external_value(PARAM_INT, 'Allow guest checkout.', VALUE_DEFAULT, 0),
+            'storenavlabel' => new external_value(PARAM_TEXT, 'Store navigation label.', VALUE_DEFAULT, null),
         ]);
     }
 
@@ -155,6 +156,8 @@ class save_settings extends external_api {
      * @param int $notificationautodismiss Toast auto-dismiss delay (ms).
      * @param int $contactinfoenabled Whether contact info is collected at checkout.
      * @param int $defaultprogramcertificatetemplateid Default Course Certificate template ID.
+     * @param int $guestcheckoutenabled Allow guest checkout.
+     * @param string|null $storenavlabel Store navigation label, or null to keep the saved value.
      * @return array
      */
     public static function execute(
@@ -190,7 +193,8 @@ class save_settings extends external_api {
         int $notificationautodismiss = 4000,
         int $contactinfoenabled = 0,
         int $defaultprogramcertificatetemplateid = 0,
-        int $guestcheckoutenabled = 0
+        int $guestcheckoutenabled = 0,
+        ?string $storenavlabel = null
     ): array {
         $params = self::validate_parameters(self::execute_parameters(), [
             'primary_currency' => $primarycurrency,
@@ -226,6 +230,7 @@ class save_settings extends external_api {
             'guest_checkout_enabled' => $guestcheckoutenabled,
             'contact_info_enabled' => $contactinfoenabled,
             'default_program_certificate_template_id' => $defaultprogramcertificatetemplateid,
+            'storenavlabel' => $storenavlabel,
         ]);
 
         require_login();

@@ -137,6 +137,28 @@ final class release_readiness_test extends advanced_testcase {
     }
 
     /**
+     * Saving navigation settings retains the Store visibility and custom label.
+     */
+    public function test_store_navigation_settings_are_saved(): void {
+        $this->resetAfterTest();
+        $store = commerce_settings_service::STORE_NAV_ITEM;
+        [$settings, $errors] = commerce_settings_service::validate_admin_settings([
+            'primary_currency' => 'USD',
+            'hideprimarynavitems' => ['home', $store, 'other'],
+            'storenavlabel' => '  Course Shop  ',
+        ]);
+
+        $this->assertSame([], $errors);
+        commerce_settings_service::save_admin_settings($settings);
+        $saved = commerce_settings_service::get_admin_settings();
+        $this->assertSame(['home', $store], $saved->hideprimarynavitems);
+        $this->assertSame('Course Shop', $saved->storenavlabel);
+
+        [$legacysettings] = commerce_settings_service::validate_admin_settings(['primary_currency' => 'USD']);
+        $this->assertArrayNotHasKey('storenavlabel', $legacysettings);
+    }
+
+    /**
      * Gateway IDs are stable and safe for registry lookups.
      */
     public function test_gateway_ids_are_normalized(): void {

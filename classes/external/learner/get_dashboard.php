@@ -33,6 +33,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_moderncommerce\localisation;
 use local_moderncommerce\services\access_service;
+use local_moderncommerce\services\learner_certificate_service;
 use local_moderncommerce\services\learner_invoice_service;
 use local_moderncommerce\services\pricing_service;
 use moodle_url;
@@ -712,17 +713,13 @@ class get_dashboard extends external_api {
             'invoices' => $invoicestats['total'],
             'outstandinginvoices' => $invoicestats['outstanding'],
             'displayinvoiceoutstanding' => $invoicestats['displayoutstanding'],
-            'certificates' => 0,
+            'certificates' => learner_certificate_service::count_for_user($userid),
         ];
 
         foreach ($products as $product) {
             if (isset($counts[$product['producttype'] . 's'])) {
                 $counts[$product['producttype'] . 's']++;
             }
-        }
-
-        if ($DB->get_manager()->table_exists(new xmldb_table('customcert_issues'))) {
-            $counts['certificates'] = $DB->count_records('customcert_issues', ['userid' => $userid]);
         }
 
         return $counts;
