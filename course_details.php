@@ -31,6 +31,7 @@ require_once($CFG->dirroot . '/local/moderncommerce/lib.php');
 use local_moderncommerce\api\cart_api;
 use local_moderncommerce\services\commerce_settings_service;
 use local_moderncommerce\services\pricing_service;
+use local_moderncommerce\services\review_service;
 
 $courseid = optional_param('id', 0, PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
@@ -234,6 +235,7 @@ $reactconfig = json_encode([
         'submitReviewMethodName' => 'local_moderncommerce_submit_course_review',
         'reactionMethodName' => 'local_moderncommerce_set_course_review_reaction',
         'courseId' => $courseid,
+        'reviewsEnabled' => review_service::reviews_enabled(),
         'sidebarPosition' => commerce_settings_service::course_detail_sidebar_position(),
         'labels' => [
             'activities' => get_string('activities', 'local_moderncommerce'),
