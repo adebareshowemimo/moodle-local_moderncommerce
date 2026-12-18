@@ -20045,6 +20045,10 @@ body.mc-drawer-open {
   min-height: 18rem;
 }
 
+.mc-product-form__short-description .mc-email-body-editor__visual {
+  min-height: 8rem;
+}
+
 .mc-template-preview__content {
   display: flex;
   flex-direction: column;

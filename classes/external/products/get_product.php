@@ -70,6 +70,7 @@ class get_product extends external_api {
                        p.visible,
                        p.featured,
                        p.shortdescription,
+                       p.shortdescriptionhtml,
                        p.description,
                        p.displayorder,
                        p.taxable,
@@ -128,6 +129,9 @@ class get_product extends external_api {
             'visible' => !empty($record->visible),
             'featured' => !empty($record->featured),
             'shortdescription' => trim(strip_tags((string)$record->shortdescription)),
+            'shortdescriptionhtml' => $record->shortdescriptionhtml === null
+                ? null
+                : clean_text($record->shortdescriptionhtml, FORMAT_HTML),
             'description' => (string)$record->description,
             'displayorder' => (int)$record->displayorder,
             'taxable' => !empty($record->taxable),
@@ -162,6 +166,7 @@ class get_product extends external_api {
             'visible' => new external_value(PARAM_BOOL, 'Whether product is visible.'),
             'featured' => new external_value(PARAM_BOOL, 'Whether product is featured.'),
             'shortdescription' => new external_value(PARAM_TEXT, 'Short description.'),
+            'shortdescriptionhtml' => new external_value(PARAM_RAW, 'Formatted course description.'),
             'description' => new external_value(PARAM_RAW, 'Full description.'),
             'displayorder' => new external_value(PARAM_INT, 'Display order.'),
             'taxable' => new external_value(PARAM_BOOL, 'Whether product is taxable.'),
@@ -197,6 +202,7 @@ class get_product extends external_api {
             'visible' => false,
             'featured' => false,
             'shortdescription' => '',
+            'shortdescriptionhtml' => null,
             'description' => '',
             'displayorder' => 0,
             'taxable' => true,

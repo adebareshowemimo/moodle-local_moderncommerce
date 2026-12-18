@@ -86,6 +86,7 @@ class save_product extends external_api {
             'bestseller' => new external_value(PARAM_BOOL, 'Bestseller storefront badge.', VALUE_DEFAULT, false),
             'trending' => new external_value(PARAM_BOOL, 'Trending storefront badge.', VALUE_DEFAULT, false),
             'autoduration' => new external_value(PARAM_BOOL, 'Derive duration from included courses.', VALUE_DEFAULT, false),
+            'shortdescriptionhtml' => new external_value(PARAM_RAW, 'Formatted course description.', VALUE_DEFAULT, null),
         ]);
     }
 
@@ -111,6 +112,7 @@ class save_product extends external_api {
      * @param int $stock Stock quantity.
      * @param int $reservedstock Reserved stock.
      * @param bool $allowbackorder Backorder flag.
+     * @param string|null $shortdescriptionhtml Formatted course description, or null for a plain-text update.
      * @return array
      */
     public static function execute(
@@ -140,7 +142,8 @@ class save_product extends external_api {
         bool $metafeatured = false,
         bool $bestseller = false,
         bool $trending = false,
-        bool $autoduration = false
+        bool $autoduration = false,
+        ?string $shortdescriptionhtml = null
     ): array {
         global $DB, $USER;
 
@@ -172,6 +175,7 @@ class save_product extends external_api {
             'bestseller' => $bestseller,
             'trending' => $trending,
             'autoduration' => $autoduration,
+            'shortdescriptionhtml' => $shortdescriptionhtml,
         ]);
 
         require_login();
@@ -199,6 +203,13 @@ class save_product extends external_api {
             $params['slug'] = self::resolve_product_slug($params, $existing);
             $params['sku'] = self::resolve_product_sku($params, $existing);
             $record = self::build_product_record($params, $now, false);
+            if (
+                $params['producttype'] === 'course' &&
+                $params['shortdescriptionhtml'] === null &&
+                $record->shortdescription === (string) $existing->shortdescription
+            ) {
+                $record->shortdescriptionhtml = $existing->shortdescriptionhtml;
+            }
             $record->id = $productid;
             $record->modifiedby = $USER->id;
             $DB->update_record('local_moderncommerce_products', $record);
@@ -288,6 +299,15 @@ class save_product extends external_api {
             'draft'
         );
         $params['shortdescription'] = trim(strip_tags((string) $params['shortdescription']));
+        if ($params['producttype'] === 'course' && $params['shortdescriptionhtml'] !== null) {
+            $params['shortdescriptionhtml'] = trim(clean_text($params['shortdescriptionhtml'], FORMAT_HTML));
+            $params['shortdescription'] = trim(html_to_text($params['shortdescriptionhtml'], 0, false));
+            if ($params['shortdescription'] === '') {
+                $params['shortdescriptionhtml'] = '';
+            }
+        } else {
+            $params['shortdescriptionhtml'] = null;
+        }
         $params['displayorder'] = max(0, (int) $params['displayorder']);
         $params['categoryid'] = max(0, (int) $params['categoryid']);
         $params['courseid'] = max(0, (int) $params['courseid']);
@@ -375,6 +395,7 @@ class save_product extends external_api {
             'visible' => $params['visible'] ? 1 : 0,
             'featured' => $params['featured'] ? 1 : 0,
             'shortdescription' => $params['shortdescription'],
+            'shortdescriptionhtml' => $params['shortdescriptionhtml'] ?: null,
             'displayorder' => $params['displayorder'],
             'timemodified' => $now,
         ];

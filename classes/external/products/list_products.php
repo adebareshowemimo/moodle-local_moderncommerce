@@ -120,6 +120,7 @@ class list_products extends external_api {
                              p.visible,
                              p.featured,
                              p.shortdescription,
+                             p.shortdescriptionhtml,
                              p.displayorder,
                              p.timecreated,
                              p.timemodified,
@@ -291,6 +292,7 @@ class list_products extends external_api {
             'visible' => new external_value(PARAM_BOOL, 'Whether the product is visible.'),
             'featured' => new external_value(PARAM_BOOL, 'Whether the product is featured.'),
             'shortdescription' => new external_value(PARAM_TEXT, 'Short product description.'),
+            'shortdescriptionhtml' => new external_value(PARAM_RAW, 'Formatted course description.'),
             'displayorder' => new external_value(PARAM_INT, 'Catalog display order.'),
             'primarycategoryid' => new external_value(PARAM_INT, 'Primary category ID.'),
             'primarycourseid' => new external_value(PARAM_INT, 'Primary linked Moodle course ID.'),
@@ -626,6 +628,9 @@ class list_products extends external_api {
             'visible' => (bool) $record->visible,
             'featured' => (bool) $record->featured,
             'shortdescription' => trim(strip_tags((string) $record->shortdescription)),
+            'shortdescriptionhtml' => $record->shortdescriptionhtml === null
+                ? null
+                : clean_text($record->shortdescriptionhtml, FORMAT_HTML),
             'displayorder' => (int) $record->displayorder,
             'primarycategoryid' => $primarycategoryids[$productid] ?? 0,
             'primarycourseid' => $record->primarycourseid === null ? 0 : (int) $record->primarycourseid,

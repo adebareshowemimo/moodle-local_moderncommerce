@@ -23,6 +23,7 @@ type Course = {
     shortname: string;
     summary: string;
     shortdescription?: string;
+    shortdescriptionhtml?: string;
     imageurl: string;
     hasimage: boolean;
     categoryid: number;
@@ -280,45 +281,19 @@ function BadgeList({course, meta, labels}: {course: Course; meta: Meta; labels: 
     );
 }
 
-function HeroMetric({
-    icon,
-    labelText,
-    value,
-}: {
-    icon: string;
-    labelText: string;
-    value: string;
-}) {
-    return (
-        <span className={mcClasses("mc-course-hero-metric")}>
-            <i className={`bi ${icon}`} aria-hidden="true" />
-            <span>
-                <span className={mcClasses("mc-course-hero-metric__label")}>{labelText}</span>
-                <strong>{value}</strong>
-            </span>
-        </span>
-    );
-}
-
 function CourseHero({data, labels, showOutline}: {data: CourseDetailsResponse; labels: Labels; showOutline: boolean}) {
     const {course, meta, outline, overview} = data;
-    const heroSummary = course.summary || (overview.hasoverview ? overview.html : "");
-    const activityCount = outline.reduce((total, item) => total + item.activitycount, 0);
-
-    const tertiaryMetric = meta.hasduration
-        ? {icon: "bi-clock", labelText: labels.duration, value: meta.duration}
-        : meta.hasskilllevel
-            ? {icon: "bi-bar-chart", labelText: labels.level, value: meta.skilllevel}
-            : {icon: "bi-box-seam", labelText: labels.producttype, value: labels.course};
+    const plainDescription = !course.shortdescriptionhtml && course.shortdescription;
+    const heroSummary = course.shortdescriptionhtml || course.summary || (overview.hasoverview ? overview.html : "");
 
     return (
         <section className={mcClasses("mc-course-hero")} aria-labelledby="mc-course-title">
             <div className={mcClasses("mc-course-hero__content")}>
                 <BadgeList course={course} meta={meta} labels={labels} />
                 <h1 id="mc-course-title">{course.fullname}</h1>
-                {course.shortdescription ? (
+                {plainDescription ? (
                     <div className={mcClasses("mc-course-hero__summary mc-course-hero__short-description")}>
-                        {course.shortdescription}
+                        {plainDescription}
                     </div>
                 ) : heroSummary && (
                     <div
@@ -326,11 +301,6 @@ function CourseHero({data, labels, showOutline}: {data: CourseDetailsResponse; l
                         dangerouslySetInnerHTML={{__html: heroSummary}}
                     />
                 )}
-                <div className={mcClasses("mc-course-hero__metrics")} aria-label={labels.courseinformation}>
-                    <HeroMetric icon="bi-list-check" labelText={labels.courseoutline} value={formatCount(outline.length)} />
-                    <HeroMetric icon="bi-collection-play" labelText={labels.activities} value={formatCount(activityCount)} />
-                    <HeroMetric icon={tertiaryMetric.icon} labelText={tertiaryMetric.labelText} value={tertiaryMetric.value} />
-                </div>
             </div>
             <CourseMedia course={course} />
             {showOutline && <Outline items={outline} labels={labels} />}
@@ -339,12 +309,18 @@ function CourseHero({data, labels, showOutline}: {data: CourseDetailsResponse; l
 }
 
 function buildFeatures(data: CourseDetailsResponse, labels: Labels): Feature[] {
-    const {meta} = data;
+    const {meta, outline} = data;
     const features: Feature[] = [
         {
             icon: "bi-box-seam",
             label: labels.producttype,
             value: labels.course,
+        },
+        {icon: "bi-list-check", label: labels.courseoutline, value: formatCount(outline.length)},
+        {
+            icon: "bi-collection-play",
+            label: labels.activities,
+            value: formatCount(outline.reduce((total, item) => total + item.activitycount, 0)),
         },
     ];
 

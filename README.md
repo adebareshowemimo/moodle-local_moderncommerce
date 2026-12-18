@@ -29,7 +29,7 @@ ModernCommerce was created by Adebare Showemimo and is maintained by [Agunfon In
 - Moodle cron configured
 - HTTPS for production payment gateways and webhooks
 
-The Moodle component name is `local_moderncommerce`. The current plugin release is `2.7.4` (Moodle build `2026121702`).
+The Moodle component name is `local_moderncommerce`. The current plugin release is `2.7.5` (Moodle build `2026121703`).
 
 ## Installation
 

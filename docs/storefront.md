@@ -130,15 +130,15 @@ custom-page widgets.
 
 The course detail page uses a dedicated Modern Commerce layout:
 
-- hero section with category/status badges, course title, summary, image, and quick course metrics
+- hero section with category/status badges, course title, summary, and image
 - main content column for overview, learning objectives, course outline, and review summary
-- sticky purchase/sidebar column for price, add-to-cart/buy-now actions, product metadata, secure payment, and instant access indicators
+- sticky purchase/sidebar column for price, add-to-cart/buy-now actions, outline and activity counts, product metadata, secure payment, and instant access indicators
 
 The sidebar position is configurable for desktop screens from Modern Commerce settings. Set **Course detail sidebar position** to `Right` or `Left` depending on the storefront layout and reading flow. Mobile screens place the purchase/sidebar card before the main content so the purchase action is not pushed below long reviews or outlines.
 
-The hero shows the course product’s **Short Description** from **Product Basics** when available. It falls back to the Moodle course summary or overview.
+The hero shows the course product’s **Short Description** from **Product Basics** when available. Use the visual editor to add bold text, italics, lists, and links. Existing plain-text descriptions open with their line breaks, and a blank description falls back to the Moodle course summary or overview.
 
-When **Enable course reviews** is off, the course outline appears inside the hero below the course metrics. The purchase card sits beside the hero on desktop and directly after it on mobile. The overview and learning objectives appear below when available.
+When **Enable course reviews** is off, the course outline appears inside the hero below the description. The purchase card sits beside the hero on desktop and directly after it on mobile. The overview and learning objectives appear below when available.
 
 ## Spam Protection
 

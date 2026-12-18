@@ -1,5 +1,13 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.5
+
+Moodle build `2026121703`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- Moves the course outline and activity counts into **Product features** in the purchase sidebar.
+- Adds a visual editor for the course product’s **Short Description**. Formatting appears on the public course page, and existing plain-text descriptions are preserved.
+- Adds a database field for formatted course descriptions. Run Moodle’s CLI upgrade after installing the ZIP.
+
 ## ModernCommerce 2.7.4
 
 Moodle build `2026121702`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.

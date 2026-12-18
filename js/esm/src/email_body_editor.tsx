@@ -26,15 +26,15 @@ export type BodyEditorMode = "visual" | "html";
 export function EmailBodyEditor({
     value,
     onChange,
-    mode,
+    mode = "visual",
     onModeChange,
     labels,
     idPrefix = "mc-email-body-editor",
 }: {
     value: string;
     onChange: (value: string) => void;
-    mode: BodyEditorMode;
-    onModeChange: (mode: BodyEditorMode) => void;
+    mode?: BodyEditorMode;
+    onModeChange?: (mode: BodyEditorMode) => void;
     labels: Labels;
     idPrefix?: string;
 }) {
@@ -57,8 +57,11 @@ export function EmailBodyEditor({
     };
 
     const insertLink = () => {
-        const href = window.prompt(labels.linkurl || "Link URL");
+        const href = window.prompt(labels.linkurl || "Link URL")?.trim();
         if (!href) {
+            return;
+        }
+        if (!onModeChange && !/^(https?:\/\/|mailto:|tel:|\/(?![\\/])|#)/i.test(href)) {
             return;
         }
         runCommand("createLink", href);
@@ -111,7 +114,7 @@ export function EmailBodyEditor({
 
     return (
         <div className={mcClasses("mc-email-body-editor")}>
-            <McTabs<BodyEditorMode>
+            {onModeChange && <McTabs<BodyEditorMode>
                 activeKey={mode}
                 ariaLabel={labels.bodyeditormode || "Body editor mode"}
                 className="mc-email-body-editor__tabs"
@@ -121,8 +124,8 @@ export function EmailBodyEditor({
                     {key: "visual", label: labels.bodyvisual || "Visual editor", icon: "bi-window"},
                     {key: "html", label: labels.bodyhtml || "HTML", icon: "bi-code-slash"},
                 ]}
-            />
-            <div className={mcClasses("mc-email-body-editor__panel")} {...tabPanelProps(idPrefix, mode)}>
+            />}
+            <div className={mcClasses("mc-email-body-editor__panel")} {...(onModeChange ? tabPanelProps(idPrefix, mode) : {})}>
                 {mode === "visual" ? (
                     <>
                         <div className={mcClasses("mc-email-body-editor__toolbar")} aria-label={labels.formattoolbar || "Formatting toolbar"}>
@@ -144,9 +147,14 @@ export function EmailBodyEditor({
                             className={mcClasses("mc-form-control mc-email-body-editor__visual")}
                             contentEditable
                             onInput={(event) => onChange(event.currentTarget.innerHTML)}
+                            onPaste={onModeChange ? undefined : (event) => {
+                                event.preventDefault();
+                                runCommand("insertText", event.clipboardData.getData("text/plain"));
+                            }}
                             ref={visualEditorRef}
                             role="textbox"
                             aria-label={labels.body}
+                            aria-multiline="true"
                             suppressContentEditableWarning
                         />
                     </>
