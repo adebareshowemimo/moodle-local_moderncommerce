@@ -25,9 +25,9 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_moderncommerce';
-$plugin->version   = 2026121000;
+$plugin->version   = 2026121700;
 // Minimum Moodle version is 5.2.
 $plugin->requires  = 2026042000;
 $plugin->supported = [502, 503];
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '2.7.1';
+$plugin->release   = '2.7.2';

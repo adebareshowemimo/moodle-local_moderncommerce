@@ -353,10 +353,10 @@ body.mc-public-course-page .local-moderncommerce-course-details {
 }
 
 .mc-course-hero {
+  grid-area: hero;
   display: grid;
   grid-template-columns: 1fr;
   overflow: hidden;
-  margin-top: 1rem;
   border: 1px solid var(--mc-border);
   border-radius: var(--mc-radius-lg);
   background: var(--mc-surface);
@@ -483,7 +483,7 @@ body.mc-public-course-page .local-moderncommerce-course-details {
 
 .mc-course-layout {
   display: grid;
-  grid-template-areas: "sidebar" "main";
+  grid-template-areas: "hero" "sidebar" "main";
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
@@ -500,6 +500,15 @@ body.mc-public-course-page .local-moderncommerce-course-details {
 .mc-course-layout__sidebar {
   grid-area: sidebar;
   min-width: 0;
+}
+
+.mc-course-layout.mc-course-layout--without-reviews {
+  grid-template-areas: "hero" "sidebar";
+}
+
+.mc-course-layout--without-reviews .mc-course-layout__main {
+  grid-area: auto;
+  grid-column: 1/-1;
 }
 
 .mc-course-sidebar-card,
@@ -1031,13 +1040,25 @@ body.mc-public-course-page .local-moderncommerce-course-details {
   }
   .mc-course-layout {
     grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-areas: "main sidebar";
+    grid-template-areas: "hero hero" "main sidebar";
     gap: 1.25rem;
-    margin-top: 1.25rem;
+    margin-top: 1rem;
   }
   .mc-course-details--sidebar-left .mc-course-layout {
     grid-template-columns: 360px minmax(0, 1fr);
-    grid-template-areas: "sidebar main";
+    grid-template-areas: "hero hero" "sidebar main";
+  }
+  .mc-course-layout.mc-course-layout--without-reviews {
+    grid-template-areas: "hero sidebar";
+  }
+  .mc-course-details--sidebar-left .mc-course-layout--without-reviews {
+    grid-template-areas: "sidebar hero";
+  }
+  .mc-course-layout--without-reviews .mc-course-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mc-course-layout--without-reviews .mc-course-hero__media {
+    aspect-ratio: 5/2;
   }
   .mc-course-sidebar-card {
     position: sticky;

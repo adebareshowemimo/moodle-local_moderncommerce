@@ -180,6 +180,7 @@ type CourseDetailsProps = {
     submitReviewMethodName: string;
     reactionMethodName: string;
     courseId: number;
+    reviewsEnabled?: boolean;
     sidebarPosition?: SidebarPosition;
     labels: Labels;
 };
@@ -992,6 +993,7 @@ export default function CourseDetails({
     submitReviewMethodName,
     reactionMethodName,
     courseId,
+    reviewsEnabled = true,
     sidebarPosition = "right",
     labels,
 }: CourseDetailsProps) {
@@ -1078,8 +1080,10 @@ export default function CourseDetails({
     }, [courseId, methodName]);
 
     useEffect(() => {
-        void loadReviews();
-    }, [loadReviews]);
+        if (reviewsEnabled) {
+            void loadReviews();
+        }
+    }, [loadReviews, reviewsEnabled]);
 
     const addToCart = async() => {
         if (!data?.state.isloggedin && !data?.state.guestcheckout) {
@@ -1266,6 +1270,9 @@ export default function CourseDetails({
         return <ErrorState data={data} error={error} labels={labels} />;
     }
 
+    const hasOverview = data.overview.hasoverview || data.objectives.length > 0;
+    const layoutClass = mcClasses("mc-course-layout", !reviewsEnabled && "mc-course-layout--without-reviews");
+
     return (
         <div className={mcClasses(`mc-course-details mc-course-details--sidebar-${layoutPosition}`)}>
             <div className={mcClasses("mc-course-container")}>
@@ -1283,9 +1290,8 @@ export default function CourseDetails({
                     </div>
                 )}
 
-                <CourseHero data={data} labels={labels} />
-
-                <div className={mcClasses("mc-course-layout")}>
+                <div className={layoutClass}>
+                    <CourseHero data={data} labels={labels} />
                     <aside className={mcClasses("mc-course-layout__sidebar")}>
                         <PurchasePanel
                             data={data}
@@ -1302,26 +1308,30 @@ export default function CourseDetails({
                         />
                     </aside>
 
-                    <main className={mcClasses("mc-course-layout__main")} aria-label={labels.coursedetailsoverview}>
-                        <Overview data={data} labels={labels} />
-                        <Outline items={data.outline} labels={labels} />
-                        <ReviewsPanel
-                            data={reviewsData}
-                            labels={labels}
-                            isLoggedIn={data.state.isloggedin}
-                            loading={reviewsLoading}
-                            busy={reviewBusy}
-                            rating={reviewRating}
-                            comment={reviewComment}
-                            message={reviewMessage}
-                            error={reviewError}
-                            onRatingChange={setReviewRating}
-                            onCommentChange={setReviewComment}
-                            onSubmit={() => void submitReview()}
-                            onReaction={(reviewid, reaction) => void setReaction(reviewid, reaction)}
-                            onLoadMore={() => void loadReviews((reviewsData?.page ?? 0) + 1, true)}
-                        />
-                    </main>
+                    {(hasOverview || data.outline.length > 0 || reviewsEnabled) && (
+                        <main className={mcClasses("mc-course-layout__main")} aria-label={labels.coursedetailsoverview}>
+                            <Overview data={data} labels={labels} />
+                            <Outline items={data.outline} labels={labels} />
+                            {reviewsEnabled && (
+                                <ReviewsPanel
+                                    data={reviewsData}
+                                    labels={labels}
+                                    isLoggedIn={data.state.isloggedin}
+                                    loading={reviewsLoading}
+                                    busy={reviewBusy}
+                                    rating={reviewRating}
+                                    comment={reviewComment}
+                                    message={reviewMessage}
+                                    error={reviewError}
+                                    onRatingChange={setReviewRating}
+                                    onCommentChange={setReviewComment}
+                                    onSubmit={() => void submitReview()}
+                                    onReaction={(reviewid, reaction) => void setReaction(reviewid, reaction)}
+                                    onLoadMore={() => void loadReviews((reviewsData?.page ?? 0) + 1, true)}
+                                />
+                            )}
+                        </main>
+                    )}
                 </div>
             </div>
         </div>
