@@ -506,6 +506,10 @@ body.mc-public-course-page .local-moderncommerce-course-details {
   grid-template-areas: "hero" "sidebar";
 }
 
+.mc-course-layout--without-reviews .mc-course-hero__media {
+  order: -1;
+}
+
 .mc-course-layout--without-reviews .mc-course-layout__main {
   grid-area: auto;
   grid-column: 1/-1;

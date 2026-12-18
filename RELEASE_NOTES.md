@@ -1,5 +1,11 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.3
+
+Moodle build `2026121701`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- When course reviews are disabled, the course image appears above the title and metrics on desktop and mobile.
+
 ## ModernCommerce 2.7.2
 
 Moodle build `2026121700`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
