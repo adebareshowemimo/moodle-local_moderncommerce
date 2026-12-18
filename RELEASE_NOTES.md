@@ -1,5 +1,11 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.6
+
+Moodle build `2026121704`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- Removes the detailed outline section from the reviews-off course detail page. The purchase sidebar still shows outline and activity counts.
+
 ## ModernCommerce 2.7.5
 
 Moodle build `2026121703`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
