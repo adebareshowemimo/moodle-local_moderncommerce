@@ -22,6 +22,7 @@ import {McDrawer} from "./drawer";
 import {McTableActionMenu, McTableCard, McTableFooter, McTableFrame, McTablePagination} from "./table_components";
 import {confirmDialog} from "./modal";
 import {FieldError} from "./form";
+import {EmailBodyEditor} from "./email_body_editor";
 import {
     afterField, focusFirstError, gteField, integer, lteField, max, maxLength, min, normaliseServerErrors, number,
     pattern, required, runRules,
@@ -69,6 +70,7 @@ type Product = {
     visible: boolean;
     featured: boolean;
     shortdescription: string;
+    shortdescriptionhtml?: string | null;
     displayorder: number;
     primarycategoryid: number;
     primarycourseid: number;
@@ -210,6 +212,7 @@ type ProductForm = {
     visible: boolean;
     featured: boolean;
     shortdescription: string;
+    shortdescriptionhtml: string | null;
     displayorder: string;
     categoryid: number;
     courseid: number;
@@ -468,6 +471,7 @@ const emptyForm = (categoryid = 0): ProductForm => ({
     visible: true,
     featured: false,
     shortdescription: "",
+    shortdescriptionhtml: null,
     displayorder: "0",
     categoryid,
     courseid: 0,
@@ -507,6 +511,7 @@ const productToForm = (product: Product): ProductForm => ({
     visible: product.visible,
     featured: product.featured,
     shortdescription: product.shortdescription,
+    shortdescriptionhtml: product.shortdescriptionhtml ?? null,
     displayorder: String(product.displayorder),
     categoryid: product.primarycategoryid,
     courseid: product.primarycourseid,
@@ -538,6 +543,12 @@ const productToForm = (product: Product): ProductForm => ({
     autodurationavailable: product.autodurationavailable ?? false,
 });
 
+const descriptionToHtml = (description: string): string => {
+    const container = document.createElement("div");
+    container.textContent = description;
+    return container.innerHTML.replace(/\r\n?|\n/g, "<br>");
+};
+
 // Build the save_product web service payload from a product form. The base
 // (regular) price is owned exclusively here — never created via save_product_price
 // — so the canonical regular row is upserted idempotently and never duplicated.
@@ -558,6 +569,7 @@ const buildProductPayload = (
         visible: form.visible,
         featured: form.featured,
         shortdescription: form.shortdescription.trim(),
+        shortdescriptionhtml: form.producttype === "course" ? form.shortdescriptionhtml : null,
         displayorder: toInt(form.displayorder),
         categoryid: form.categoryid,
         courseid: form.courseid,
@@ -1015,7 +1027,7 @@ export default function PricingAdmin({
             if (showSlug && (isnew || current.slug.trim() === "")) {
                 next.slug = course.suggestedslug;
             }
-            if (isnew || current.shortdescription.trim() === "") {
+            if (current.shortdescriptionhtml === null && (isnew || current.shortdescription.trim() === "")) {
                 next.shortdescription = course.summary;
             }
 
@@ -1868,15 +1880,26 @@ export default function PricingAdmin({
                                                 value={form.displayorder}
                                             />
                                         </label>
-                                        <label className={mcClasses("mc-product-form__wide")}>
-                                            <span>{labels.shortdescription}</span>
-                                            <textarea
-                                                className={mcClasses("mc-form-control")}
-                                                onChange={(event) => updateForm({shortdescription: event.target.value})}
-                                                rows={2}
-                                                value={form.shortdescription}
-                                            />
-                                        </label>
+                                        {form.producttype === "course" ? (
+                                            <div className={mcClasses("mc-product-form__wide mc-product-form__short-description")}>
+                                                <div className={mcClasses("mc-field-label")}>{labels.shortdescription}</div>
+                                                <EmailBodyEditor
+                                                    labels={{...labels, body: labels.shortdescription}}
+                                                    onChange={(value) => updateForm({shortdescriptionhtml: value})}
+                                                    value={form.shortdescriptionhtml ?? descriptionToHtml(form.shortdescription)}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <label className={mcClasses("mc-product-form__wide")}>
+                                                <span>{labels.shortdescription}</span>
+                                                <textarea
+                                                    className={mcClasses("mc-form-control")}
+                                                    onChange={(event) => updateForm({shortdescription: event.target.value})}
+                                                    rows={2}
+                                                    value={form.shortdescription}
+                                                />
+                                            </label>
+                                        )}
                                     </div>
                                     <div className={mcClasses("mc-product-form__checks mt-3")}>
                                         {renderSwitch(form.visible, (value) => updateForm({visible: value}), labels.visible)}

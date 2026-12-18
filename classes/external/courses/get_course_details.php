@@ -94,18 +94,18 @@ class get_course_details extends external_api {
         }
 
         $descriptionproductid = (int)($pricing->productid ?? $productid);
-        $shortdescription = $descriptionproductid > 0
-            ? $DB->get_field('local_moderncommerce_products', 'shortdescription', [
+        $descriptionproduct = $descriptionproductid > 0
+            ? $DB->get_record('local_moderncommerce_products', [
                 'id' => $descriptionproductid,
                 'status' => 'active',
                 'visible' => 1,
-            ])
-            : '';
+            ], 'id, shortdescription, shortdescriptionhtml')
+            : false;
 
         return [
             'success' => true,
             'message' => '',
-            'course' => self::course_data($course, $context, trim(strip_tags((string)$shortdescription))),
+            'course' => self::course_data($course, $context, $descriptionproduct ?: null),
             'price' => self::price_data($pricing),
             'meta' => self::meta_data((int)$course->id),
             'state' => [
@@ -177,6 +177,7 @@ class get_course_details extends external_api {
             'shortname' => new external_value(PARAM_TEXT, 'Course short name.'),
             'summary' => new external_value(PARAM_RAW, 'Formatted course summary.'),
             'shortdescription' => new external_value(PARAM_TEXT, 'Short description of the public course product.'),
+            'shortdescriptionhtml' => new external_value(PARAM_RAW, 'Formatted short description of the public course product.'),
             'imageurl' => new external_value(PARAM_RAW, 'Course image URL.'),
             'hasimage' => new external_value(PARAM_BOOL, 'Whether an image URL exists.'),
             'categoryid' => new external_value(PARAM_INT, 'Course category ID.'),
@@ -399,6 +400,7 @@ class get_course_details extends external_api {
                 'shortname' => '',
                 'summary' => '',
                 'shortdescription' => '',
+                'shortdescriptionhtml' => '',
                 'imageurl' => '',
                 'hasimage' => false,
                 'categoryid' => 0,
@@ -432,10 +434,10 @@ class get_course_details extends external_api {
      *
      * @param \stdClass $course Course record.
      * @param context_course $context Course context.
-     * @param string $shortdescription Public product short description.
+     * @param \stdClass|null $descriptionproduct Public product description fields.
      * @return array
      */
-    private static function course_data(\stdClass $course, context_course $context, string $shortdescription): array {
+    private static function course_data(\stdClass $course, context_course $context, ?\stdClass $descriptionproduct): array {
         $imageurl = function_exists('local_moderncommerce_get_course_image_url')
             ? local_moderncommerce_get_course_image_url((int)$course->id)
             : '';
@@ -447,7 +449,10 @@ class get_course_details extends external_api {
             'summary' => !empty($course->summary)
                 ? format_text($course->summary, $course->summaryformat, ['context' => $context])
                 : '',
-            'shortdescription' => $shortdescription,
+            'shortdescription' => trim(strip_tags((string)($descriptionproduct->shortdescription ?? ''))),
+            'shortdescriptionhtml' => !empty($descriptionproduct->shortdescriptionhtml)
+                ? format_text($descriptionproduct->shortdescriptionhtml, FORMAT_HTML, ['context' => $context])
+                : '',
             'imageurl' => $imageurl,
             'hasimage' => $imageurl !== '',
             'categoryid' => (int)$course->category,
