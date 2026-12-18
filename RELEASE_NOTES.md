@@ -1,5 +1,12 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.4
+
+Moodle build `2026121702`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- Places the course outline inside the image-first card when course reviews are disabled.
+- Displays the product’s **Short Description** below the course title, with the Moodle course summary or overview as a fallback.
+
 ## ModernCommerce 2.7.3
 
 Moodle build `2026121701`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.

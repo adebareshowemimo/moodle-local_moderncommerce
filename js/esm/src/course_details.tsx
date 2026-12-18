@@ -22,6 +22,7 @@ type Course = {
     fullname: string;
     shortname: string;
     summary: string;
+    shortdescription?: string;
     imageurl: string;
     hasimage: boolean;
     categoryid: number;
@@ -299,7 +300,7 @@ function HeroMetric({
     );
 }
 
-function CourseHero({data, labels}: {data: CourseDetailsResponse; labels: Labels}) {
+function CourseHero({data, labels, showOutline}: {data: CourseDetailsResponse; labels: Labels; showOutline: boolean}) {
     const {course, meta, outline, overview} = data;
     const heroSummary = course.summary || (overview.hasoverview ? overview.html : "");
     const activityCount = outline.reduce((total, item) => total + item.activitycount, 0);
@@ -315,7 +316,11 @@ function CourseHero({data, labels}: {data: CourseDetailsResponse; labels: Labels
             <div className={mcClasses("mc-course-hero__content")}>
                 <BadgeList course={course} meta={meta} labels={labels} />
                 <h1 id="mc-course-title">{course.fullname}</h1>
-                {heroSummary && (
+                {course.shortdescription ? (
+                    <div className={mcClasses("mc-course-hero__summary mc-course-hero__short-description")}>
+                        {course.shortdescription}
+                    </div>
+                ) : heroSummary && (
                     <div
                         className={mcClasses("mc-course-hero__summary")}
                         dangerouslySetInnerHTML={{__html: heroSummary}}
@@ -328,6 +333,7 @@ function CourseHero({data, labels}: {data: CourseDetailsResponse; labels: Labels
                 </div>
             </div>
             <CourseMedia course={course} />
+            {showOutline && <Outline items={outline} labels={labels} />}
         </section>
     );
 }
@@ -1291,7 +1297,7 @@ export default function CourseDetails({
                 )}
 
                 <div className={layoutClass}>
-                    <CourseHero data={data} labels={labels} />
+                    <CourseHero data={data} labels={labels} showOutline={!reviewsEnabled} />
                     <aside className={mcClasses("mc-course-layout__sidebar")}>
                         <PurchasePanel
                             data={data}
@@ -1308,10 +1314,10 @@ export default function CourseDetails({
                         />
                     </aside>
 
-                    {(hasOverview || data.outline.length > 0 || reviewsEnabled) && (
+                    {(hasOverview || reviewsEnabled) && (
                         <main className={mcClasses("mc-course-layout__main")} aria-label={labels.coursedetailsoverview}>
                             <Overview data={data} labels={labels} />
-                            <Outline items={data.outline} labels={labels} />
+                            {reviewsEnabled && <Outline items={data.outline} labels={labels} />}
                             {reviewsEnabled && (
                                 <ReviewsPanel
                                     data={reviewsData}

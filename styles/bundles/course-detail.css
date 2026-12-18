@@ -405,6 +405,11 @@ body.mc-public-course-page .local-moderncommerce-course-details {
   margin-bottom: 0;
 }
 
+.mc-course-hero__short-description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .mc-course-hero__metrics {
   display: grid;
   grid-template-columns: 1fr;
@@ -508,6 +513,12 @@ body.mc-public-course-page .local-moderncommerce-course-details {
 
 .mc-course-layout--without-reviews .mc-course-hero__media {
   order: -1;
+}
+
+.mc-course-hero > .mc-course-outline {
+  border: 0;
+  border-top: 1px solid var(--mc-border-subtle);
+  border-radius: 0;
 }
 
 .mc-course-layout--without-reviews .mc-course-layout__main {

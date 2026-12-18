@@ -136,7 +136,9 @@ The course detail page uses a dedicated Modern Commerce layout:
 
 The sidebar position is configurable for desktop screens from Modern Commerce settings. Set **Course detail sidebar position** to `Right` or `Left` depending on the storefront layout and reading flow. Mobile screens place the purchase/sidebar card before the main content so the purchase action is not pushed below long reviews or outlines.
 
-When **Enable course reviews** is off, the purchase card sits beside the course hero on desktop and directly after it on mobile. The overview, learning objectives, and outline appear below when available.
+The hero shows the course product’s **Short Description** from **Product Basics** when available. It falls back to the Moodle course summary or overview.
+
+When **Enable course reviews** is off, the course outline appears inside the hero below the course metrics. The purchase card sits beside the hero on desktop and directly after it on mobile. The overview and learning objectives appear below when available.
 
 ## Spam Protection
 
