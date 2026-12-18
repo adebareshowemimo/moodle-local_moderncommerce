@@ -6,6 +6,7 @@ Moodle build `2026121700`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or l
 
 - When course reviews are disabled, the purchase card sits beside the course hero on desktop and directly below it on mobile.
 - The desktop layout honors the configured sidebar position. The overview, learning objectives, and outline appear below when available.
+- Updates the bundled Symfony HTTP Foundation dependency to 7.4.27 to address security advisories.
 
 ## ModernCommerce 2.7.1
 

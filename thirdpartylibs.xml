@@ -66,7 +66,7 @@
     <library>
         <location>vendor/symfony/http-foundation</location>
         <name>Symfony HTTP Foundation</name>
-        <version>7.4.23</version>
+        <version>7.4.27</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
     </library>
@@ -74,6 +74,13 @@
         <location>vendor/symfony/polyfill-mbstring</location>
         <name>Symfony Polyfill Mbstring</name>
         <version>1.43.3</version>
+        <license>MIT</license>
+        <licenseversion></licenseversion>
+    </library>
+    <library>
+        <location>vendor/symfony/polyfill-php83</location>
+        <name>Symfony Polyfill PHP 8.3</name>
+        <version>1.44.1</version>
         <license>MIT</license>
         <licenseversion></licenseversion>
     </library>
