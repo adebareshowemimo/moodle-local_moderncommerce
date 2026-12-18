@@ -281,8 +281,8 @@ function BadgeList({course, meta, labels}: {course: Course; meta: Meta; labels: 
     );
 }
 
-function CourseHero({data, labels, showOutline}: {data: CourseDetailsResponse; labels: Labels; showOutline: boolean}) {
-    const {course, meta, outline, overview} = data;
+function CourseHero({data, labels}: {data: CourseDetailsResponse; labels: Labels}) {
+    const {course, meta, overview} = data;
     const plainDescription = !course.shortdescriptionhtml && course.shortdescription;
     const heroSummary = course.shortdescriptionhtml || course.summary || (overview.hasoverview ? overview.html : "");
 
@@ -303,7 +303,6 @@ function CourseHero({data, labels, showOutline}: {data: CourseDetailsResponse; l
                 )}
             </div>
             <CourseMedia course={course} />
-            {showOutline && <Outline items={outline} labels={labels} />}
         </section>
     );
 }
@@ -1273,7 +1272,7 @@ export default function CourseDetails({
                 )}
 
                 <div className={layoutClass}>
-                    <CourseHero data={data} labels={labels} showOutline={!reviewsEnabled} />
+                    <CourseHero data={data} labels={labels} />
                     <aside className={mcClasses("mc-course-layout__sidebar")}>
                         <PurchasePanel
                             data={data}
