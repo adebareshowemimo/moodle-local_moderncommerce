@@ -1,5 +1,11 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.7
+
+Moodle build `2026121705`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- Lets the course description use the full width inside the card when course reviews are disabled.
+
 ## ModernCommerce 2.7.6
 
 Moodle build `2026121704`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
