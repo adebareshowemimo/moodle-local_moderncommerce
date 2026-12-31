@@ -71,6 +71,7 @@ type Product = {
     featured: boolean;
     shortdescription: string;
     shortdescriptionhtml?: string | null;
+    welcometemplateid: number;
     displayorder: number;
     primarycategoryid: number;
     primarycourseid: number;
@@ -213,6 +214,7 @@ type ProductForm = {
     featured: boolean;
     shortdescription: string;
     shortdescriptionhtml: string | null;
+    welcometemplateid: number;
     displayorder: string;
     categoryid: number;
     courseid: number;
@@ -273,6 +275,7 @@ type PricingAdminProps = {
     // SKU / slug are generated internally; only shown and editable in the form when enabled.
     showSku: boolean;
     showSlug: boolean;
+    welcomeTemplates: SelectOption[];
     currency: Currency;
     labels: Labels;
     productTypes: SelectOption[];
@@ -472,6 +475,7 @@ const emptyForm = (categoryid = 0): ProductForm => ({
     featured: false,
     shortdescription: "",
     shortdescriptionhtml: null,
+    welcometemplateid: 0,
     displayorder: "0",
     categoryid,
     courseid: 0,
@@ -512,6 +516,7 @@ const productToForm = (product: Product): ProductForm => ({
     featured: product.featured,
     shortdescription: product.shortdescription,
     shortdescriptionhtml: product.shortdescriptionhtml ?? null,
+    welcometemplateid: product.welcometemplateid ?? 0,
     displayorder: String(product.displayorder),
     categoryid: product.primarycategoryid,
     courseid: product.primarycourseid,
@@ -570,6 +575,7 @@ const buildProductPayload = (
         featured: form.featured,
         shortdescription: form.shortdescription.trim(),
         shortdescriptionhtml: form.producttype === "course" ? form.shortdescriptionhtml : null,
+        welcometemplateid: form.welcometemplateid,
         displayorder: toInt(form.displayorder),
         categoryid: form.categoryid,
         courseid: form.courseid,
@@ -635,6 +641,7 @@ export default function PricingAdmin({
     initialFilters,
     showSku,
     showSlug,
+    welcomeTemplates = [],
     currency,
     labels,
     productTypes,
@@ -1880,6 +1887,29 @@ export default function PricingAdmin({
                                                 value={form.displayorder}
                                             />
                                         </label>
+                                        {welcomeTemplates.length > 0 && ["course", "bundle", "program"].includes(form.producttype) && (
+                                            <label className={mcClasses("mc-product-form__wide")}>
+                                                <span>{labels.coursewelcome}</span>
+                                                <select
+                                                    aria-describedby="mc-product-welcome-help"
+                                                    className={mcClasses("mc-form-control")}
+                                                    onChange={(event) => updateForm({welcometemplateid: Number(event.target.value)})}
+                                                    value={String(form.welcometemplateid)}
+                                                >
+                                                    {!welcomeTemplates.some((option) => option.value === String(form.welcometemplateid)) && (
+                                                        <option disabled value={String(form.welcometemplateid)}>
+                                                            {labels.welcomeunavailable}
+                                                        </option>
+                                                    )}
+                                                    {welcomeTemplates.map((option) => (
+                                                        <option key={option.value} value={option.value}>{option.label}</option>
+                                                    ))}
+                                                </select>
+                                                <small className={mcClasses("mc-cell-muted")} id="mc-product-welcome-help">
+                                                    {labels.coursewelcomehelp}
+                                                </small>
+                                            </label>
+                                        )}
                                         {form.producttype === "course" ? (
                                             <div className={mcClasses("mc-product-form__wide mc-product-form__short-description")}>
                                                 <div className={mcClasses("mc-field-label")}>{labels.shortdescription}</div>

@@ -24,11 +24,12 @@
 
 namespace local_moderncommerce\api;
 
+use local_moderncommerce\services\enrolment_service;
+
 defined('MOODLE_INTERNAL') || die();
 
-require_once($CFG->dirroot . '/lib/enrollib.php');
+global $CFG;
 require_once($CFG->libdir . '/completionlib.php');
-require_once($CFG->dirroot . '/enrol/moderncommerce/lib.php');
 
 /**
  * Bundle enrollment helper backed by canonical product bundle tables.
@@ -58,7 +59,12 @@ class bundle_enrollment_api {
             );
         } else {
             foreach (bundle_api::get_courses((int) $bundleid) as $course) {
-                self::enroll_in_course((int) $userid, (int) $course->courseid);
+                enrolment_service::enrol_user_in_course((int)$userid, (int)$course->courseid, [
+                    'orderid' => (int)$orderid,
+                    'productid' => (int)$bundleid,
+                    'method' => 'bundle',
+                    'sourcekey' => $orderid ? '' : "bundle:$bundleid:user:$userid:course:$course->courseid",
+                ]);
             }
         }
 
@@ -70,43 +76,6 @@ class bundle_enrollment_api {
             ['id' => (int) $bundleid, 'now' => time()]
         );
 
-        return true;
-    }
-
-    /**
-     * Enroll user in a single course.
-     *
-     * @param int $userid User ID.
-     * @param int $courseid Course ID.
-     * @return bool Success.
-     */
-    private static function enroll_in_course($userid, $courseid) {
-        global $DB;
-
-        $instance = $DB->get_record('enrol', [
-            'courseid' => (int) $courseid,
-            'enrol' => 'moderncommerce',
-        ], '*', IGNORE_MISSING);
-
-        if (!$instance) {
-            $plugin = enrol_get_plugin('moderncommerce');
-            $course = $DB->get_record('course', ['id' => (int) $courseid]);
-            if ($plugin && $course) {
-                $instanceid = $plugin->add_instance($course);
-                $instance = $DB->get_record('enrol', ['id' => $instanceid]);
-            }
-        }
-
-        if (!$instance) {
-            return false;
-        }
-
-        $plugin = enrol_get_plugin('moderncommerce');
-        if (!$plugin) {
-            return false;
-        }
-
-        $plugin->enrol_user($instance, (int) $userid, $instance->roleid, time(), 0);
         return true;
     }
 
@@ -230,7 +199,8 @@ class bundle_enrollment_api {
                   JOIN {local_moderncommerce_orders} o ON o.id = i.orderid
                  WHERE " . implode(' AND ', $conditions) . "
               GROUP BY p.id, p.producttype, p.name, p.slug, p.sku, p.status, p.visible, p.featured,
-                       p.shortdescription, p.description, p.imageurl, p.taxable, p.taxcategory,
+                       p.shortdescription, p.shortdescriptionhtml, p.welcometemplateid, p.description,
+                       p.imageurl, p.taxable, p.taxcategory,
                        p.enrolduration, p.maxenrollment, p.currentenrollment, p.displayorder,
                        p.createdby, p.modifiedby, p.timecreated, p.timemodified
               ORDER BY purchasedate DESC";
@@ -325,8 +295,20 @@ class bundle_enrollment_api {
     public static function unenroll_user($userid, $bundleid) {
         global $DB;
 
-        foreach (bundle_api::get_courses((int) $bundleid) as $course) {
-            self::unenroll_from_course((int) $userid, (int) $course->courseid);
+        // Revoke only the grants made for this bundle. A manual instance can
+        // also contain unrelated teacher enrolments or another purchase.
+        $grants = $DB->get_records_select(
+            'local_moderncommerce_entitlements',
+            "userid = :userid AND productid = :productid AND status = 'active' AND source IN ('bundle', 'program')",
+            ['userid' => (int)$userid, 'productid' => (int)$bundleid],
+            '',
+            'id, sourcekey'
+        );
+        if (!$grants) {
+            return false;
+        }
+        foreach ($grants as $grant) {
+            enrolment_service::revoke_entitlement_by_sourcekey($grant->sourcekey, 'bundle');
         }
 
         $DB->execute(
@@ -340,34 +322,6 @@ class bundle_enrollment_api {
             ['id' => (int) $bundleid, 'now' => time()]
         );
 
-        return true;
-    }
-
-    /**
-     * Unenroll user from a single course.
-     *
-     * @param int $userid User ID.
-     * @param int $courseid Course ID.
-     * @return bool Success.
-     */
-    private static function unenroll_from_course($userid, $courseid) {
-        global $DB;
-
-        $instance = $DB->get_record('enrol', [
-            'courseid' => (int) $courseid,
-            'enrol' => 'moderncommerce',
-        ]);
-
-        if (!$instance) {
-            return false;
-        }
-
-        $plugin = enrol_get_plugin('moderncommerce');
-        if (!$plugin) {
-            return false;
-        }
-
-        $plugin->unenrol_user($instance, (int) $userid);
         return true;
     }
 }

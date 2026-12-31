@@ -687,6 +687,10 @@ class admin_external extends external_api {
         require_capability('local/moderncommerce:viewemailtemplates', context_system::instance());
 
         $sample = self::sample_data();
+        if (str_contains($params['body'], '{set_password_url}')) {
+            // The guest welcome lists enrolled courses. Amounts belong on the separate receipt.
+            $sample['courses_list'] = array_column($sample['courses_list'], 'name');
+        }
         $rendered = renderer::render_subject_body($params['subject'], $params['body'], $sample);
 
         return [
@@ -1136,6 +1140,7 @@ class admin_external extends external_api {
             $sample[$key] = 'https://example.invalid/preview/' . $key;
         }
         $sample += placeholder_engine::get_global_placeholder_values();
+        $sample['course_count'] = count($sample['courses_list']);
         $sample['business_name'] = $sample['sitename'];
         $sample['support_email'] = $sample['supportemail'];
         $sample['my_courses_link'] = $sample['my_courses_url'];

@@ -71,6 +71,8 @@ $pricingreactconfig = json_encode([
         // these store settings are enabled (both hidden by default).
         'showSku' => commerce_settings_service::show_product_sku(),
         'showSlug' => commerce_settings_service::show_product_slug(),
+        'welcomeTemplates' => has_capability('local/moderncommerce:manageemailtemplates', $context)
+            ? \local_moderncommerce\email\course_welcome::options() : [],
         'currency' => [
             'code' => $currencyconfig->currency,
             'symbol' => $currencyconfig->symbol,
@@ -111,6 +113,9 @@ $pricingreactconfig = json_encode([
             'coursealreadylinkedtoproduct' => get_string('coursealreadylinkedtoproduct', 'local_moderncommerce'),
             'coursehidden' => get_string('coursehidden', 'local_moderncommerce'),
             'courses' => get_string('courses'),
+            'coursewelcome' => get_string('coursewelcome', 'local_moderncommerce'),
+            'coursewelcomehelp' => get_string('coursewelcomehelp', 'local_moderncommerce'),
+            'welcomeunavailable' => get_string('welcomeunavailable', 'local_moderncommerce'),
             'displayorder' => get_string('displayorder', 'local_moderncommerce'),
             'draft' => get_string('draft', 'local_moderncommerce'),
             'edit' => get_string('edit'),

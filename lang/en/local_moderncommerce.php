@@ -980,6 +980,8 @@ $string['coursesincluded'] = 'Courses Included';
 $string['coursessettings'] = 'Courses Settings';
 $string['courseswithreviews'] = 'Courses with reviews';
 $string['courseviewtoggle'] = 'Switch course view';
+$string['coursewelcome'] = 'Course welcome email';
+$string['coursewelcomehelp'] = 'Applies to each new course enrolment. The store’s Enrollment Confirmation Email must be enabled. Guest account and password emails are managed separately.';
 $string['create'] = 'Create';
 $string['createbundle'] = 'Create Bundle';
 $string['createbundledesc'] = 'Create Bundle Description';
@@ -1148,7 +1150,15 @@ $string['editprofile'] = 'Edit Profile';
 $string['email'] = 'Email';
 $string['email_accesscourses'] = 'You can now access your purchased courses from your learning dashboard.';
 $string['email_enrollment_body'] = 'You have been enrolled in {$a}.';
-$string['email_enrollment_body_default'] = '<p>Hello {fullname},</p><p>Your enrolment in {course_name} is confirmed.</p><p>You can now start the programme, track your progress, and access the learning materials prepared for you.</p><p>{go_to_course_button}</p>';
+$string['email_enrollment_body_default'] = '<div class="mc-purchase-welcome">
+<h2 style="margin:0 0 16px;font-size:24px;line-height:1.3;">Dear {firstname},</h2>
+<p style="margin:0 0 16px;">Great news! You’re enrolled in <strong>{course_name}</strong> at {sitename}.</p>
+<p style="margin:0 0 20px;">Open your course to explore the materials and begin your first lesson.</p>
+<p style="margin:0 0 20px;"><a class="mc-button" href="{course_link}">Open Your Course</a></p>
+<p style="margin:0 0 24px;font-size:14px;">You can also copy this link into your browser.<br><a href="{course_link}" style="word-break:break-all;">{course_link}</a></p>
+<p style="margin:0 0 20px;">If you have questions about your course, email us at <a href="mailto:{supportemail}">{supportemail}</a>.</p>
+<p style="margin:0;">Welcome to our learning community!<br><strong>The {sitename} Team</strong></p>
+</div>';
 $string['email_enrollment_subject'] = 'Enrollment Confirmation - {$a}';
 $string['email_enrollment_subject_default'] = 'Enrollment Confirmation - {course_name}';
 $string['email_hello'] = 'Hello {$a},';
@@ -1315,23 +1325,24 @@ $string['emailtpl_moderncommerce_course_completed_body'] = '<p>Hi {firstname},</
 <p>Proud to have you learning with us.</p>';
 $string['emailtpl_moderncommerce_course_completed_name'] = 'Course Completed';
 $string['emailtpl_moderncommerce_course_completed_subject'] = '🎉 You did it, {firstname} — {course_name} done';
-$string['emailtpl_moderncommerce_enrollment_confirmation_body'] = '<p>Hi {firstname},</p>
-<p>Great news — order {order_number} is all set and you\'re enrolled. Everything below is unlocked and waiting for you:</p>
-<p>{courses_list}</p>
-<p>Jump in whenever you\'re ready — your progress saves automatically as you go.</p>
-<p><a class="mc-button" href="{my_courses_url}">Start learning</a></p>
-<p>Questions about your courses? Just reply or reach us at {supportemail}.</p>';
+$string['emailtpl_moderncommerce_enrollment_confirmation_body'] = $string['email_enrollment_body_default'];
 $string['emailtpl_moderncommerce_enrollment_confirmation_name'] = 'Order Completed / Enrolled';
 $string['emailtpl_moderncommerce_enrollment_confirmation_subject'] = 'You\'re enrolled, {firstname} 🎉';
-$string['emailtpl_moderncommerce_guest_welcome_body'] = '<h2>Welcome to {sitename}</h2>
-<p>Hi {firstname},</p>
-<p>Thank you for your purchase. We have created a learning account for you at <strong>{sitename}</strong> and enrolled you in your purchased courses.</p>
-<p>Your username is <strong>{username}</strong>.</p>
-<p>Please set your password to sign in and start learning. After saving your password, you will be taken to <strong>My learning</strong> to access your courses.</p>
-<p><a class="mc-button" href="{set_password_url}">Set your password</a></p>
-<p>This secure link is valid for {password_expiry_minutes} minutes. If it expires, <a href="{password_request_url}">request a new link</a>.</p>
-<p>If you have already set your password, <a href="{learning_url}">go to My learning</a> and sign in with your username and password.</p>
-<p>Need help? Contact <a href="mailto:{supportemail}">{supportemail}</a>.</p>';
+$string['emailtpl_moderncommerce_guest_welcome_body'] = '<div class="mc-purchase-welcome">
+<h2 style="margin:0 0 16px;font-size:24px;line-height:1.3;">Welcome, {firstname}!</h2>
+<p style="margin:0 0 18px;">Thank you for your purchase. We have created a learning account for you at <strong>{sitename}</strong> and confirmed your enrolment.</p>
+<div style="margin:0 0 20px;padding:16px 18px;background-color:#f5f6f8;border-radius:6px;">
+<strong>What you’re enrolled in</strong>
+<ul style="margin:4px 0 12px;padding-left:20px;">{courses_list}</ul>
+<strong>Username</strong><br><span style="overflow-wrap:anywhere;word-break:break-word;">{username}</span>
+</div>
+<p style="margin:0 0 16px;">Set your password to start learning. After saving your password, you’ll go straight to <strong>My Learning</strong>.</p>
+<p style="margin:0 0 12px;"><a class="mc-button" href="{set_password_url}">Set Your Password</a></p>
+<p style="margin:0 0 20px;font-size:14px;color:#475569;">This link expires in {password_expiry_minutes} minutes. If it expires, <a href="{password_request_url}">request a new link</a>.</p>
+<p style="margin:0 0 12px;">Already set your password? <a href="{learning_url}">Go to My Learning</a>.</p>
+<p style="margin:0 0 20px;">Need help signing in? Email us at <a href="mailto:{supportemail}">{supportemail}</a>.</p>
+<p style="margin:0;">We’re glad you’re here.<br><strong>The {sitename} Team</strong></p>
+</div>';
 $string['emailtpl_moderncommerce_guest_welcome_name'] = 'Guest account welcome';
 $string['emailtpl_moderncommerce_guest_welcome_subject'] = 'Welcome to {sitename} — set your password';
 $string['emailtpl_moderncommerce_invoice_cancelled_body'] = '<p>Hi {firstname},</p>
@@ -1728,6 +1739,7 @@ $string['emailtpl_ops_sales_digest_body'] = '<ul>
 <p><a class="mc-button" href="{ops_report_url}">Open report</a></p>';
 $string['emailtpl_ops_sales_digest_name'] = 'Ops — Daily Sales Digest';
 $string['emailtpl_ops_sales_digest_subject'] = '📊 {period_label}: {revenue_total} · {orders_count} orders';
+$string['emailwelcome_reason'] = 'You’re receiving this email because you purchased a course at {sitename}.';
 $string['emptycart'] = 'Your cart is empty';
 $string['emptycartmessage'] = 'Browse the catalog to add courses or bundles.';
 $string['emptytemplatefield'] = 'Empty';
@@ -2069,9 +2081,16 @@ $string['guestcheckoutdetailsheading'] = 'Your details';
 $string['guestcheckoutdetailshelp'] = 'We will email your course access after payment. Check that your email address is correct.';
 $string['guestcheckoutdisabled'] = 'Guest checkout is disabled. Sign in to continue.';
 $string['guestcheckoutemailavailable'] = 'You can continue. Your email address will be your username after payment.';
-$string['guestcheckoutemailbody'] = 'Thank you for your purchase. Access your learning account and courses using this link: {$a}\n\nThis link expires in 7 days. If you need help, contact the site support team.';
+$string['guestcheckoutemailbody'] = 'Thank you for your purchase. Sign in with the email address you used at checkout, then select “Attach purchase to my account” to claim your courses.\n\n{$a}\n\nThis link expires in 7 days. If you need help, contact the site support team.';
 $string['guestcheckoutemailcheckfailed'] = 'We could not check your email address. Please try again before continuing.';
 $string['guestcheckoutemailchecking'] = 'Checking your email address…';
+$string['guestcheckoutemailhtml'] = '<div class="mc-purchase-welcome">
+<h2 style="margin:0 0 16px;font-size:24px;line-height:1.3;">Claim your purchase</h2>
+<p>Thank you for your purchase at <strong>{sitename}</strong>. Sign in to the account associated with your checkout email, then select <strong>{claim_action}</strong> to access your courses.</p>
+<p><a class="mc-button" href="{claim_url}">Sign In and Claim Purchase</a></p>
+<p style="font-size:14px;color:#475569;">This link expires in 7 days.</p>
+<p>Need help? Email us at <a href="mailto:{supportemail}">{supportemail}</a>.</p>
+</div>';
 $string['guestcheckoutemailinuse'] = 'This email address is already in use. Please sign in to continue, or contact support.';
 $string['guestcheckoutemailsubject'] = 'Access your course purchase';
 $string['guestcheckoutemailusername'] = 'This email address contains characters that this site does not allow in usernames. Please use another email address or contact support.';
@@ -2106,7 +2125,7 @@ $string['guestcheckoutstatus_pending'] = 'Waiting for payment confirmation';
 $string['guestcheckoutstatus_refunded'] = 'This purchase was refunded';
 $string['guestcheckoutunavailable'] = 'Guest payment is unavailable. Please sign in or contact support.';
 $string['guestcheckoutverification'] = 'Payment details could not be verified. Contact support with your payment receipt.';
-$string['guestwelcomeemail_desc'] = 'Welcomes new guest purchasers and explains that a learning account has been created. Include {set_password_url} so the learner can set their password.';
+$string['guestwelcomeemail_desc'] = 'Combines account setup and enrolment confirmation for new guest buyers. Use {courses_list} for purchased courses and {set_password_url} for the secure setup button.';
 $string['haveakey'] = 'Have a subscription key?';
 $string['haveakey_desc'] = 'Redeem a pre-paid key to activate your plan instantly.';
 $string['help'] = 'Help';
@@ -2265,6 +2284,7 @@ $string['invalidtoken'] = 'Invalid or expired reply link.';
 $string['invaliduser'] = 'Invalid User';
 $string['invalidwebhookpayload'] = 'Invalid webhook payload.';
 $string['invalidwebhooksignature'] = 'The webhook signature could not be verified.';
+$string['invalidwelcometemplate'] = 'Choose an active Modern Commerce course welcome template.';
 $string['inventory'] = 'Inventory';
 $string['invitemember'] = 'Invite member';
 $string['invoice'] = 'Invoice';
@@ -4122,6 +4142,9 @@ $string['webhookstatus'] = 'Webhook status';
 $string['webhookurl'] = 'Webhook URL';
 $string['weekly'] = 'Weekly';
 $string['welcomeback'] = 'Welcome Back';
+$string['welcomeinapponly'] = 'In-app notification only';
+$string['welcomeinherit'] = 'Use store default';
+$string['welcomeunavailable'] = 'Template unavailable (using store default)';
 $string['whatyoulllearn'] = 'What You Will Learn';
 $string['when'] = 'When';
 $string['widget_added'] = 'Widget added.';

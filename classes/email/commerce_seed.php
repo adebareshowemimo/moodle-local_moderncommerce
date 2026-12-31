@@ -54,27 +54,49 @@ class commerce_seed {
      * Refresh the original bundled welcome copy while preserving administrator customisations.
      */
     public static function upgrade_guest_welcome_template(): void {
-        global $DB;
         self::ensure_guest_welcome_template();
-        $originalhashes = [
+        self::refresh_default_body(self::GUEST_WELCOME, [
             'baa39b6aad4e11fb91d2dec8e4a5834265daabf9cd90e59345f97edcd73075c9',
             'fda14af969a944dff80bed83f9620dca602ffc3a772029652cbce321e8cb028a',
-        ];
+            'de4a798a80fa07980ccede3044a6f7cf98b6bbbe4307225d75c78d291fab14f2',
+        ]);
+    }
+
+    /**
+     * Refresh the two purchase messages without changing selected templates or subjects.
+     */
+    public static function upgrade_welcome_templates(): void {
+        self::upgrade_guest_welcome_template();
+        // The course confirmation can be stored from the template library or the checkout email editor.
+        self::refresh_default_body('moderncommerce_enrollment_confirmation', [
+            '4a293ef9ff4017170d697ae811c0a7828f6d9e9eb113bc0fccffacf7a445a661',
+            '02976c289b3d581096f2692581d1d978b968283c2d416ba4212e8826acc7278e',
+        ]);
+    }
+
+    /**
+     * Replace only recognised earlier stock bodies in the template library and outgoing email settings.
+     */
+    private static function refresh_default_body(string $key, array $originalhashes): void {
+        global $DB;
         $isoriginal = static function (string $body) use ($originalhashes): bool {
             return in_array(hash('sha256', trim(str_replace("\r\n", "\n", $body))), $originalhashes, true);
         };
-        $template = $DB->get_record('local_moderncommerce_emailtpl', ['template_key' => self::GUEST_WELCOME], '*', MUST_EXIST);
-        $updated = notification_catalog::seeded_record(self::GUEST_WELCOME);
-        if ($isoriginal($template->body)) {
-            $template->body = $updated->body;
-            $template->placeholders = $updated->placeholders;
-            $template->timemodified = time();
-            $DB->update_record('local_moderncommerce_emailtpl', $template);
+        $template = $DB->get_record('local_moderncommerce_emailtpl', ['template_key' => $key]);
+        $updated = notification_catalog::seeded_record($key);
+        if ($template && $isoriginal($template->body)) {
+            $DB->update_record('local_moderncommerce_emailtpl', (object)[
+                'id' => $template->id,
+                'body' => $updated->body,
+                'placeholders' => $updated->placeholders,
+                'timemodified' => time(),
+            ]);
         }
-        $selected = (int)get_config(self::MC, self::GUEST_WELCOME . '_template');
-        $body = get_config(self::MC, self::GUEST_WELCOME . '_body');
-        if ((!$selected || $selected === (int)$template->id) && $body !== false && $isoriginal((string)$body)) {
-            set_config(self::GUEST_WELCOME . '_body', $updated->body, self::MC);
+        $config = notification_catalog::config_key_for_template($key);
+        $selected = (int)get_config(self::MC, $config . '_template');
+        $body = get_config(self::MC, $config . '_body');
+        if ((!$selected || $selected === (int)($template->id ?? 0)) && $body !== false && $isoriginal((string)$body)) {
+            set_config($config . '_body', $updated->body, self::MC);
         }
     }
 
@@ -169,6 +191,7 @@ class commerce_seed {
                 'placeholders' => json_encode([
                     'firstname', 'lastname', 'fullname', 'email', 'username', 'learning_url', 'sitename', 'siteurl', 'supportemail',
                     'set_password_url', 'password_expiry_minutes', 'password_request_url', 'login_url', 'forgot_password_url',
+                    'courses_list', 'course_count',
                 ]),
                 'locked' => 1,
             ],
@@ -336,17 +359,10 @@ HTML
                 self::MC,
                 'Order Completed / Enrolled',
                 'transactional',
-                "You're enrolled, {firstname} 🎉",
-                <<<'HTML'
-<p>Hi {firstname},</p>
-<p>Great news — order {order_number} is all set and you're enrolled. Everything below is unlocked and waiting for you:</p>
-<p>{courses_list}</p>
-<p>Jump in whenever you're ready — your progress saves automatically as you go.</p>
-<p><a class="mc-button" href="{my_courses_url}">Start learning</a></p>
-<p>Questions about your courses? Just reply or reach us at {supportemail}.</p>
-HTML
-                ,
-                ['firstname', 'order_number', 'courses_list', 'my_courses_url', 'supportemail']
+                get_string('emailtpl_moderncommerce_enrollment_confirmation_subject', self::MC),
+                get_string('email_enrollment_body_default', self::MC),
+                ['firstname', 'fullname', 'course_name', 'course_link', 'sitename', 'siteurl', 'logo', 'supportemail',
+                    'order_number', 'courses_list', 'my_courses_url']
             ),
 
             self::row(

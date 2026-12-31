@@ -263,9 +263,21 @@ class queue_manager {
 
         if (!empty($row->templatekey)) {
             try {
-                $rendered = renderer::render_template((string) $row->templatekey, $placeholders, [
-                    'applyshell' => $applyshell,
-                ]);
+                $options = ['applyshell' => $applyshell];
+                $template = null;
+                if (
+                    $row->templatekey === 'moderncommerce_enrollment_confirmation'
+                        && !empty($placeholders['_welcometemplateid'])
+                ) {
+                    $template = \local_moderncommerce\email\course_welcome::get_template(
+                        (int)$placeholders['_welcometemplateid']
+                    );
+                    unset($placeholders['_welcometemplateid']);
+                }
+                // An archived or deleted override falls back to the current store template.
+                $rendered = $template
+                    ? renderer::render_record($template, $placeholders, $options)
+                    : renderer::render_template((string)$row->templatekey, $placeholders, $options);
                 return [
                     $rendered['subject'],
                     $rendered['plain'],

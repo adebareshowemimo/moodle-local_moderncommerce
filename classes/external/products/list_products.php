@@ -120,6 +120,7 @@ class list_products extends external_api {
                              p.visible,
                              p.featured,
                              p.shortdescription,
+                             p.welcometemplateid,
                              p.shortdescriptionhtml,
                              p.displayorder,
                              p.timecreated,
@@ -292,6 +293,7 @@ class list_products extends external_api {
             'visible' => new external_value(PARAM_BOOL, 'Whether the product is visible.'),
             'featured' => new external_value(PARAM_BOOL, 'Whether the product is featured.'),
             'shortdescription' => new external_value(PARAM_TEXT, 'Short product description.'),
+            'welcometemplateid' => new external_value(PARAM_INT, 'Course welcome template or delivery mode.'),
             'shortdescriptionhtml' => new external_value(PARAM_RAW, 'Formatted course description.'),
             'displayorder' => new external_value(PARAM_INT, 'Catalog display order.'),
             'primarycategoryid' => new external_value(PARAM_INT, 'Primary category ID.'),
@@ -628,6 +630,7 @@ class list_products extends external_api {
             'visible' => (bool) $record->visible,
             'featured' => (bool) $record->featured,
             'shortdescription' => trim(strip_tags((string) $record->shortdescription)),
+            'welcometemplateid' => (int)$record->welcometemplateid,
             'shortdescriptionhtml' => $record->shortdescriptionhtml === null
                 ? null
                 : clean_text($record->shortdescriptionhtml, FORMAT_HTML),

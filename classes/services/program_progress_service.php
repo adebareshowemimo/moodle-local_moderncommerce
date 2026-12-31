@@ -363,6 +363,7 @@ class program_progress_service {
         enrolment_service::enrol_user_in_course($userid, $courseid, [
             'orderid' => $orderid ?: 0,
             'method' => 'program',
+            'sourcekey' => $orderid ? '' : "program:$programid:user:$userid:course:$courseid",
             'productid' => $programid,
         ]);
     }

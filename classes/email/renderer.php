@@ -131,6 +131,50 @@ HTML;
     }
 
     /**
+     * Give purchase emails a single brand header and a transactional footer.
+     */
+    private static function welcome_shell(array $data): string {
+        $primary = self::primary_colour();
+        $brand = !empty($data['logo'])
+            ? '<img src="{logo}" alt="{sitename}" width="168" style="max-width:100%;height:auto;border:0;">'
+            : '<strong>{sitename}</strong>';
+        $reason = get_string('emailwelcome_reason', self::COMPONENT);
+        return <<<HTML
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="margin:0;padding:0;background:#f4f6f8;color:#1f2937;font-family:Segoe UI,Arial,sans-serif;">
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="table-layout:fixed;">
+    <tr><td align="center" style="padding:16px 8px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" width="100%"
+             style="max-width:600px;table-layout:fixed;background:#ffffff;border-top:5px solid $primary;">
+        <tr>
+          <td style="padding:22px 24px;border-bottom:1px solid #e5e7eb;font-size:18px;overflow-wrap:anywhere;">
+            <a href="{siteurl}" style="color:$primary;text-decoration:none;">$brand</a>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px;font-size:16px;line-height:1.55;overflow-wrap:anywhere;word-break:break-word;">
+            {content_html}
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 24px;background:#eef1f5;color:#475569;font-size:13px;line-height:1.5;overflow-wrap:anywhere;">
+            $reason
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
+HTML;
+    }
+
+    /**
      * Persist a raw shell HTML string.
      *
      * @param string $html Raw shell HTML.
@@ -267,6 +311,13 @@ HTML;
         $data['support_email'] = ($data['support_email'] ?? '') ?: $data['supportemail'];
         $data['my_courses_link'] = $data['my_courses_link'] ?? $data['my_courses_url'];
         $data['organisation_name'] = ($data['organisation_name'] ?? '') ?: $data['sitename'];
+        // Honour any custom store or preview shell when rendering a purchase welcome.
+        if (str_contains($body, 'class="mc-purchase-welcome"') && ($options['applyshell'] ?? true) && !isset($options['shell'])) {
+            $configured = (string)get_config(self::COMPONENT, self::SHELL_CONFIG);
+            if (!self::is_valid_shell($configured) || trim($configured) === trim(self::default_shell())) {
+                $options['shell'] = self::welcome_shell($data);
+            }
+        }
         $engine = new placeholder_engine();
         $subject = $engine->substitute_placeholders($subject, $data, [], true);
         $subject = html_entity_decode(strip_tags($subject), ENT_QUOTES | ENT_HTML5, 'UTF-8');

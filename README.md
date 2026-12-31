@@ -12,7 +12,8 @@ ModernCommerce was created by Adebare Showemimo and is maintained by [Agunfon In
 - Optional guest checkout with Stripe, PayPal, Paystack, Flutterwave and administrator-confirmed manual payments
 - Stripe, PayPal, Paystack, and Flutterwave payment gateways
 - Signed payment webhooks, payment-event tracking, and diagnostic logs
-- Automatic Moodle enrolment, access entitlements, and prepaid enrolment keys
+- Automatic enrolment through Moodle's built-in Manual enrolments, access entitlements, and prepaid enrolment keys
+- One account setup email per new guest purchase, separate payment receipts, and configurable course welcomes for signed-in buyers
 - Subscription trials, recurring billing, retries, plan changes, and access synchronization
 - Configurable storefront pages, widgets, branding, and email templates
 - Learner dashboards for courses, certificates, grades, orders, wishlists, and subscriptions
@@ -26,10 +27,10 @@ ModernCommerce was created by Adebare Showemimo and is maintained by [Agunfon In
 - Moodle 5.2 or 5.3
 - PHP 8.3 or later
 - Composer 2
-- Moodle cron configured
+- Moodle cron configured and Manual enrolments enabled
 - HTTPS for production payment gateways and webhooks
 
-The Moodle component name is `local_moderncommerce`. The current plugin release is `2.7.8` (Moodle build `2026123000`).
+The Moodle component name is `local_moderncommerce`. The current plugin release is `2.7.9` (Moodle build `2026123002`).
 
 ## Installation
 

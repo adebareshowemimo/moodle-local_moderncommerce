@@ -630,6 +630,28 @@ final class guest_checkout_service_test extends advanced_testcase {
     }
 
     /**
+     * Update the checkout editor's former stock body but leave site-specific instructions untouched.
+     */
+    public function test_purchase_template_upgrade_preserves_administrator_content(): void {
+        $seed = \local_moderncommerce\email\commerce_seed::class;
+        $component = 'local_moderncommerce';
+        $stock = '<p>Hello {fullname},</p><p>Your enrolment in {course_name} is confirmed.</p>'
+            . '<p>You can now start the programme, track your progress, and access the learning materials prepared for you.</p>'
+            . '<p>{go_to_course_button}</p>';
+        set_config('enrollmentconfirmation_body', $stock, $component);
+        set_config('enrollmentconfirmation_subject', 'Welcome to our school', $component);
+        $seed::upgrade_welcome_templates();
+        $this->assertSame(
+            get_string('email_enrollment_body_default', $component),
+            get_config($component, 'enrollmentconfirmation_body')
+        );
+        $this->assertSame('Welcome to our school', get_config($component, 'enrollmentconfirmation_subject'));
+        set_config('enrollmentconfirmation_body', 'Custom welcome', $component);
+        $seed::upgrade_welcome_templates();
+        $this->assertSame('Custom welcome', get_config($component, 'enrollmentconfirmation_body'));
+    }
+
+    /**
      * Create a paid guest with a real delivered renewal link and a completed cooldown.
      *
      * @return array Purchase, renewal token and captured email sink.
@@ -804,7 +826,7 @@ final class guest_checkout_service_test extends advanced_testcase {
         global $CFG, $DB, $SITE;
         $SITE->fullname = 'Training & Learning';
         $CFG->pwresettime = 45 * MINSECS;
-        [$record, $session] = $this->purchase();
+        [$record, $session, $course] = $this->purchase();
         $sink = $this->redirectEmails();
         guest::confirm_session($session);
         $saved = $DB->get_record(guest::TABLE, ['id' => $record->id]);
@@ -816,6 +838,9 @@ final class guest_checkout_service_test extends advanced_testcase {
         $body = quoted_printable_decode($welcome[0]->body);
         $this->assertSame($record->email, $welcome[0]->to);
         $this->assertStringContainsString('We have created a learning account for you', $body);
+        $this->assertStringContainsString($course->fullname, $body);
+        $this->assertStringContainsString('Set Your Password', $body);
+        $this->assertStringNotContainsString('Open Your Course', $body);
         $this->assertStringContainsString('45 minutes', $body);
         $this->assertStringContainsString('token=' . $reset->token, $body);
         $this->assertStringNotContainsString('A password reset was requested', $body);
@@ -843,6 +868,8 @@ final class guest_checkout_service_test extends advanced_testcase {
         $this->assertContains($key, array_column($types['items'], 'key'));
         $editor = \local_moderncommerce\external\emails\get_email::execute($key);
         $this->assertContains('{set_password_url}', $editor['placeholders']);
+        $this->assertContains('{courses_list}', $editor['placeholders']);
+        $this->assertContains('{course_count}', $editor['placeholders']);
         $this->assertContains('{password_expiry_minutes}', $editor['placeholders']);
         \local_moderncommerce\external\emails\save_email::execute(
             $key,
@@ -1194,6 +1221,8 @@ final class guest_checkout_service_test extends advanced_testcase {
             'quantity' => 1, 'itemtype' => 'course', 'itemname' => $secondcourse->fullname,
         ];
         $snapshot->courses[] = ['productid' => $productid, 'courseid' => $secondcourse->id, 'enrolduration' => 0];
+        // Overlapping purchases can include the same course more than once.
+        $snapshot->courses[] = $snapshot->courses[0];
         $snapshot->totals->subtotal = $snapshot->totals->total = 50;
         $DB->set_field(guest::TABLE, 'payload', json_encode($snapshot), ['id' => $record->id]);
         $session['amount_total'] = 5000;
@@ -1217,9 +1246,15 @@ final class guest_checkout_service_test extends advanced_testcase {
         $emails = array_values(array_filter($sink->get_messages(), static fn($mail) => $mail->to === $record->email));
         $sink->close();
         $this->assertCount(2, $emails);
-        $this->assertStringContainsString('set_password.php?token=', quoted_printable_decode($emails[0]->body));
+        $welcome = quoted_printable_decode($emails[0]->body);
+        $this->assertStringContainsString('set_password.php?token=', $welcome);
+        $this->assertSame(1, substr_count($welcome, '<li>' . $course->fullname . '</li>'));
+        $this->assertSame(1, substr_count($welcome, '<li>' . $secondcourse->fullname . '</li>'));
+        $this->assertStringNotContainsString('Open Your Course', $welcome);
         $this->assertStringContainsString($order->ordernumber, $emails[1]->subject);
         $receipt = quoted_printable_decode($emails[1]->body);
+        $this->assertStringNotContainsString('set_password.php', $receipt);
+        $this->assertStringNotContainsString('guest_access.php', $receipt);
         $this->assertStringContainsString('<th scope="col"', $receipt);
         $this->assertStringContainsString('Stripe', $receipt);
         $this->assertStringNotContainsString('&lt;table', $receipt);
@@ -1297,6 +1332,10 @@ final class guest_checkout_service_test extends advanced_testcase {
         $sink = $this->redirectEmails();
         guest::confirm_session($session);
         $this->assertSame('claim', $DB->get_field(guest::TABLE, 'status', ['id' => $record->id]));
+        $claim = array_values(array_filter($sink->get_messages(), static fn($mail) => $mail->to === $record->email));
+        $this->assertCount(1, $claim);
+        $this->assertStringContainsString('guest_checkout.php?token=', quoted_printable_decode($claim[0]->body));
+        $this->assertStringContainsString('Sign In and Claim Purchase', quoted_printable_decode($claim[0]->body));
         $this->assertEmpty($DB->get_field(guest::TABLE, 'userid', ['id' => $record->id]));
         guest::fulfil($record->id, $other->id);
         $this->assertEmpty($DB->get_field(guest::TABLE, 'userid', ['id' => $record->id]));

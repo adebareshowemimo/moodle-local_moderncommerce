@@ -1597,5 +1597,34 @@ function xmldb_local_moderncommerce_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121703, 'local', 'moderncommerce');
     }
 
+    if ($oldversion < 2026123001) {
+        $dbman = $DB->get_manager();
+        $table = new xmldb_table('local_moderncommerce_products');
+        $field = new xmldb_field(
+            'welcometemplateid',
+            XMLDB_TYPE_INTEGER,
+            '10',
+            null,
+            XMLDB_NOTNULL,
+            null,
+            '0',
+            'shortdescriptionhtml'
+        );
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $table = new xmldb_table('local_moderncommerce_subscription_access');
+        $field = new xmldb_field('userenrolmentid', XMLDB_TYPE_INTEGER, '10', null, null, null, null, 'expires_at');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026123001, 'local', 'moderncommerce');
+    }
+
+    if ($oldversion < 2026123002) {
+        \local_moderncommerce\email\commerce_seed::upgrade_welcome_templates();
+        upgrade_plugin_savepoint(true, 2026123002, 'local', 'moderncommerce');
+    }
+
     return true;
 }

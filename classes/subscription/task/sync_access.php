@@ -80,7 +80,7 @@ class sync_access extends \core\task\scheduled_task {
         mtrace('Cleaning up orphaned access records...');
 
         // Find access records where subscription is no longer active.
-        $sql = "SELECT sa.id, sa.userid, sa.courseid
+        $sql = "SELECT sa.id, sa.userid, sa.courseid, sa.userenrolmentid
                 FROM {local_moderncommerce_subscription_access} sa
                 LEFT JOIN {local_moderncommerce_user_subscriptions} s ON s.id = sa.subscriptionid
                 WHERE s.id IS NULL
@@ -108,44 +108,11 @@ class sync_access extends \core\task\scheduled_task {
 
             if (!$hasotheractive) {
                 // Suspend enrollment.
-                $this->suspend_enrollment($access->userid, $access->courseid);
+                access_service::suspend_user_enrollment($access->userid, $access->courseid, $access->userenrolmentid);
             }
 
             // Delete orphaned record.
             $DB->delete_records('local_moderncommerce_subscription_access', ['id' => $access->id]);
-        }
-    }
-
-    /**
-     * Suspend user enrollment in a course.
-     *
-     * @param int $userid User ID.
-     * @param int $courseid Course ID.
-     */
-    private function suspend_enrollment(int $userid, int $courseid): void {
-        global $DB;
-
-        // Get manual enrol instance.
-        $instance = $DB->get_record('enrol', [
-            'courseid' => $courseid,
-            'enrol' => 'manual',
-        ]);
-
-        if (!$instance) {
-            return;
-        }
-
-        $enrol = enrol_get_plugin('manual');
-
-        // Get user enrollment.
-        $ue = $DB->get_record('user_enrolments', [
-            'enrolid' => $instance->id,
-            'userid' => $userid,
-        ]);
-
-        if ($ue) {
-            $enrol->update_user_enrol($instance, $userid, ENROL_USER_SUSPENDED);
-            mtrace("Suspended enrollment for user {$userid} in course {$courseid}");
         }
     }
 }

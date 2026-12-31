@@ -1,5 +1,18 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.9
+
+Moodle build `2026123002`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+Run the Moodle CLI upgrade to install the product welcome and subscription tracking fields and refresh unedited welcome templates.
+
+- New guest buyers receive one account welcome with their enrolled courses, username, password setup and renewal links. Saving the password opens My Learning. Receipts remain separate.
+- Existing accounts use sign-in to claim a paid guest purchase. Signed-in buyers receive a direct course link without password instructions. Customised welcome templates are preserved.
+- Courses, bundles and programs use Moodle's built-in Manual enrolments. Enable this method site-wide. No additional enrolment or welcome plugin is required.
+- Modern Commerce sends a confirmation for each newly granted course. Guest access, key redemption and subscription activation retain their own messages. Teachers keep their normal welcome settings.
+- In Courses and pricing, edit a product and choose **Course welcome email** to use the store default, an active transactional welcome template or in-app notices only. Template selection requires the email template management capability. The global **Enrollment Confirmation Email** switch takes precedence.
+- Keep Moodle cron running for queued notifications. If Modern Enrolment Notifier is installed, use the companion update to omit immediate learner welcomes for store enrolments. Independently configured mail senders retain their own rules.
+
 ## ModernCommerce 2.7.8
 
 Moodle build `2026123000`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.

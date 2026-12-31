@@ -87,6 +87,7 @@ class save_product extends external_api {
             'trending' => new external_value(PARAM_BOOL, 'Trending storefront badge.', VALUE_DEFAULT, false),
             'autoduration' => new external_value(PARAM_BOOL, 'Derive duration from included courses.', VALUE_DEFAULT, false),
             'shortdescriptionhtml' => new external_value(PARAM_RAW, 'Formatted course description.', VALUE_DEFAULT, null),
+            'welcometemplateid' => new external_value(PARAM_INT, 'Course welcome template or delivery mode.', VALUE_DEFAULT, null),
         ]);
     }
 
@@ -113,6 +114,7 @@ class save_product extends external_api {
      * @param int $reservedstock Reserved stock.
      * @param bool $allowbackorder Backorder flag.
      * @param string|null $shortdescriptionhtml Formatted course description, or null for a plain-text update.
+     * @param int|null $welcometemplateid Null preserves the current setting, zero inherits, -1 disables email.
      * @return array
      */
     public static function execute(
@@ -143,7 +145,8 @@ class save_product extends external_api {
         bool $bestseller = false,
         bool $trending = false,
         bool $autoduration = false,
-        ?string $shortdescriptionhtml = null
+        ?string $shortdescriptionhtml = null,
+        ?int $welcometemplateid = null
     ): array {
         global $DB, $USER;
 
@@ -176,6 +179,7 @@ class save_product extends external_api {
             'trending' => $trending,
             'autoduration' => $autoduration,
             'shortdescriptionhtml' => $shortdescriptionhtml,
+            'welcometemplateid' => $welcometemplateid,
         ]);
 
         require_login();
@@ -184,6 +188,27 @@ class save_product extends external_api {
         require_capability('local/moderncommerce:managecourses', $context);
 
         $params = self::normalise($params);
+        if ($params['welcometemplateid'] !== null) {
+            $value = (int)$params['welcometemplateid'];
+            $previous = $params['id'] > 0 ? (int)$DB->get_field(
+                'local_moderncommerce_products',
+                'welcometemplateid',
+                ['id' => $params['id']]
+            ) : 0;
+            if ($value === $previous) {
+                // Do not overwrite another administrator's changes on unrelated edits.
+                $params['welcometemplateid'] = null;
+            } else {
+                require_capability('local/moderncommerce:manageemailtemplates', $context);
+                if (
+                    !in_array($params['producttype'], ['course', 'bundle', 'program'], true)
+                        || $value < -1 || ($value > 0 && !\local_moderncommerce\email\course_welcome::get_template($value))
+                ) {
+                    return ['success' => false, 'productid' => 0,
+                        'message' => get_string('invalidwelcometemplate', 'local_moderncommerce')];
+                }
+            }
+        }
         $validation = self::validate_business_rules($params);
         if ($validation !== '') {
             return [
@@ -400,6 +425,9 @@ class save_product extends external_api {
             'timemodified' => $now,
         ];
 
+        if ($params['welcometemplateid'] !== null) {
+            $record->welcometemplateid = $params['welcometemplateid'];
+        }
         if ($isnew) {
             $record->description = '';
             $record->imageurl = null;

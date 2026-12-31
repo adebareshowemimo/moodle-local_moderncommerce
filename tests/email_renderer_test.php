@@ -84,6 +84,20 @@ final class email_renderer_test extends \advanced_testcase {
     }
 
     /**
+     * The new-account preview uses course names only and never creates a real password token.
+     */
+    public function test_guest_welcome_preview_uses_courses_without_receipt_prices(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $template = notification_catalog::seeded_record(\local_moderncommerce\email\commerce_seed::GUEST_WELCOME);
+        $preview = admin_external::preview_template($template->subject, $template->body);
+        $this->assertStringContainsString('<li>Introduction to Project Management</li>', $preview['body']);
+        $this->assertStringNotContainsString('$39.99', $preview['body']);
+        $this->assertStringNotContainsString('?token=', $preview['body']);
+        $this->assertStringContainsString('Set Your Password', $preview['body']);
+    }
+
+    /**
      * An unconfigured coupon must not produce an empty discount code or overwrite a custom offer.
      */
     public function test_optional_promotions(): void {

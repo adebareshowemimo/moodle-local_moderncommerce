@@ -16,6 +16,8 @@
 
 namespace local_moderncommerce\subscription\services;
 
+use local_moderncommerce\services\enrolment_service;
+
 /**
  * Access service - Handles course enrollment based on subscription plans.
  *
@@ -93,8 +95,17 @@ class access_service {
 
         // Enroll user in each course and track access.
         foreach ($courseids as $courseid) {
-            self::enroll_user_in_course($userid, $courseid);
-            self::track_access($userid, $subscriptionid, $courseid, $expiresat);
+            $ueid = null;
+            if (!is_enrolled(\context_course::instance($courseid), $userid, '', true)) {
+                // The consolidated subscription email covers all included courses.
+                $result = enrolment_service::enrol_user_in_course($userid, $courseid, [
+                    'method' => 'subscription',
+                    'timeend' => 0,
+                    'roleid' => (int)$DB->get_field('role', 'id', ['shortname' => 'student']),
+                ]);
+                $ueid = (int)$result->userenrolment->id;
+            }
+            self::track_access($userid, $subscriptionid, $courseid, $expiresat, $ueid);
         }
 
         // Send consolidated activation summary email (optional, must never break activation).
@@ -155,7 +166,7 @@ class access_service {
 
             // Only unenroll if no other active subscription grants access.
             if (empty($othersubscriptions)) {
-                self::suspend_user_enrollment($userid, $access->courseid);
+                self::suspend_user_enrollment($userid, $access->courseid, $access->userenrolmentid);
             }
 
             // Remove access record.
@@ -213,64 +224,23 @@ class access_service {
     }
 
     /**
-     * Enroll user in a course using manual enrollment.
-     *
-     * @param int $userid User ID.
-     * @param int $courseid Course ID.
-     * @return bool Success.
-     */
-    private static function enroll_user_in_course(int $userid, int $courseid): bool {
-        global $DB;
-
-        $course = $DB->get_record('course', ['id' => $courseid]);
-        if (!$course) {
-            return false;
-        }
-
-        // Get manual enrol instance.
-        $enrol = enrol_get_plugin('manual');
-        $instances = enrol_get_instances($courseid, true);
-        $manualinstance = null;
-
-        foreach ($instances as $instance) {
-            if ($instance->enrol === 'manual') {
-                $manualinstance = $instance;
-                break;
-            }
-        }
-
-        if (!$manualinstance) {
-            // Create manual enrol instance if not exists.
-            $manualinstance = $DB->get_record('enrol', [
-                'courseid' => $courseid,
-                'enrol' => 'manual',
-            ]);
-
-            if (!$manualinstance) {
-                $enrolid = $enrol->add_instance($course);
-                $manualinstance = $DB->get_record('enrol', ['id' => $enrolid]);
-            }
-        }
-
-        // Check if already enrolled.
-        if (!is_enrolled(\context_course::instance($courseid), $userid)) {
-            // Enroll with student role.
-            $studentroleid = $DB->get_field('role', 'id', ['shortname' => 'student']);
-            $enrol->enrol_user($manualinstance, $userid, $studentroleid);
-        }
-
-        return true;
-    }
-
-    /**
      * Suspend user enrollment in a course.
      *
      * @param int $userid User ID.
      * @param int $courseid Course ID.
-     * @return bool Success.
+     * @param int|null $userenrolmentid Exact grant, zero for pre-existing access, null for legacy tracking rows.
+     * @return bool Whether access was suspended.
      */
-    private static function suspend_user_enrollment(int $userid, int $courseid): bool {
+    public static function suspend_user_enrollment(int $userid, int $courseid, ?int $userenrolmentid): bool {
         global $DB;
+
+        if (
+            $userenrolmentid === 0 || $DB->record_exists('local_moderncommerce_entitlements', [
+                'userid' => $userid, 'courseid' => $courseid, 'status' => 'active',
+            ])
+        ) {
+            return false;
+        }
 
         // Get manual enrol instance.
         $instance = $DB->get_record('enrol', [
@@ -290,10 +260,11 @@ class access_service {
             'userid' => $userid,
         ]);
 
-        if ($ue) {
-            // Suspend enrollment instead of unenrolling (preserves progress).
-            $enrol->update_user_enrol($instance, $userid, ENROL_USER_SUSPENDED);
+        if (!$ue || ($userenrolmentid !== null && (int)$ue->id !== $userenrolmentid)) {
+            return false;
         }
+        // Suspend instead of unenrolling to preserve progress.
+        $enrol->update_user_enrol($instance, $userid, ENROL_USER_SUSPENDED);
 
         return true;
     }
@@ -305,9 +276,16 @@ class access_service {
      * @param int $subscriptionid Subscription ID.
      * @param int $courseid Course ID.
      * @param int|null $expiresat Expiration timestamp.
+     * @param int|null $userenrolmentid The Moodle enrolment granted by this plan, when applicable.
      * @return int Access record ID.
      */
-    public static function track_access(int $userid, int $subscriptionid, int $courseid, ?int $expiresat = null): int {
+    public static function track_access(
+        int $userid,
+        int $subscriptionid,
+        int $courseid,
+        ?int $expiresat = null,
+        ?int $userenrolmentid = null
+    ): int {
         global $DB;
 
         // Check for existing record.
@@ -317,6 +295,15 @@ class access_service {
         ]);
 
         if ($existing) {
+            if ($userenrolmentid && (int)$existing->userenrolmentid !== $userenrolmentid) {
+                $existing->userenrolmentid = $userenrolmentid;
+                $DB->set_field(
+                    'local_moderncommerce_subscription_access',
+                    'userenrolmentid',
+                    $userenrolmentid,
+                    ['id' => $existing->id]
+                );
+            }
             // Update with later expiration.
             if (!$expiresat || ($existing->expires_at && $expiresat > $existing->expires_at)) {
                 $existing->subscriptionid = $subscriptionid;
@@ -331,6 +318,8 @@ class access_service {
         $access->userid = $userid;
         $access->subscriptionid = $subscriptionid;
         $access->courseid = $courseid;
+        // Zero marks an existing enrolment this plan must never suspend. Null is reserved for legacy rows.
+        $access->userenrolmentid = $userenrolmentid ?? 0;
         $access->granted_at = time();
         $access->expires_at = $expiresat;
 

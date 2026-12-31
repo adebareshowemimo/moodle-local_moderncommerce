@@ -207,69 +207,50 @@ class email_notifications {
      * @param object $course Course record
      * @param string $ordernumber Order number
      * @param bool $inapponly Whether the purchase already includes a separate account access email.
+     * @param int $productid Product controlling this enrolment's course welcome.
+     * @param int $userenrolmentid Moodle enrolment identity for deduplication.
      * @return bool Success status
      */
-    public static function send_enrollment_confirmation($user, $course, $ordernumber, bool $inapponly = false) {
-        global $CFG;
+    public static function send_enrollment_confirmation(
+        $user,
+        $course,
+        $ordernumber,
+        bool $inapponly = false,
+        int $productid = 0,
+        int $userenrolmentid = 0
+    ) {
+        global $DB;
 
         // Check if email is enabled.
         if (!notification_catalog::is_enabled('enrollmentconfirmation')) {
             return true;
         }
 
-        // Route through the notification hub when installed (in-app + email + audit).
+        $templateid = $productid > 0 ? (int)$DB->get_field(
+            'local_moderncommerce_products',
+            'welcometemplateid',
+            ['id' => $productid]
+        ) : 0;
         $courseurl = (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false);
-        $hubplaceholders = local_moderncommerce_prepare_enrollment_placeholders($user, $course, $ordernumber) + [
+        $placeholders = local_moderncommerce_prepare_enrollment_placeholders($user, $course, $ordernumber) + [
             'order_number' => $ordernumber,
             'courses_list' => $course->fullname,
             'my_courses_url' => $courseurl,
         ];
-        if (
-            self::notify_hub(
-                'enrolled',
-                'transactional',
-                'moderncommerce_enrollment_confirmation',
-                (int) $user->id,
-                $hubplaceholders,
-                $courseurl,
-                (int) $course->id,
-                $inapponly
-            )
-            || $inapponly
-        ) {
-            return true;
+        if ($templateid > 0) {
+            $placeholders['_welcometemplateid'] = $templateid;
         }
-
-        $placeholders = $hubplaceholders;
-        if (
-            self::send_configured_template(
-                $user,
-                'enrollmentconfirmation_template',
-                'moderncommerce_enrollment_confirmation',
-                $placeholders,
-                'enrollment confirmation'
-            )
-        ) {
-            return true;
-        }
-
-        // Use configured subject/body or fall back.
-        $subject = get_config('local_moderncommerce', 'enrollmentconfirmation_subject');
-        if (empty($subject)) {
-            $a = new \stdClass();
-            $a->coursename = $course->fullname;
-            $a->ordernumber = $ordernumber;
-            $subject = get_string('email_enrollment_subject', 'local_moderncommerce', $a);
-        }
-
-        $body = get_config('local_moderncommerce', 'enrollmentconfirmation_body');
-        if (!empty($body)) {
-            $messagehtml = $body;
-        } else {
-            $messagehtml = self::render_enrollment_html($user, $course, $ordernumber);
-        }
-
-        return self::send_email($user, $subject, $messagehtml, $placeholders);
+        return self::notify_hub(
+            'enrolled',
+            'transactional',
+            'moderncommerce_enrollment_confirmation',
+            (int)$user->id,
+            $placeholders,
+            $courseurl,
+            (int)$course->id,
+            $inapponly || $templateid === -1,
+            $userenrolmentid > 0 ? 'enrolment:' . $userenrolmentid . ':order:' . $ordernumber : null
+        );
     }
 
     /**
@@ -581,57 +562,6 @@ class email_notifications {
     }
 
     /**
-     * Render enrollment confirmation HTML
-     */
-    private static function render_enrollment_html($user, $course, $ordernumber) {
-        global $CFG;
-
-        $courseurl = new \moodle_url('/course/view.php', ['id' => $course->id]);
-
-        $html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-            body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
-            .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-            .header { background: #17a2b8; color: white; padding: 20px; text-align: center; }
-            .content { background: #f9f9f9; padding: 20px; }
-            .footer { text-align: center; padding: 20px; color: #666; font-size: 12px; }
-            .course-box { background: white; padding: 20px; margin: 20px 0; border-radius: 8px; text-align: center; }
-            .button {
-                display: inline-block;
-                padding: 12px 24px;
-                background: #17a2b8;
-                color: white;
-                text-decoration: none;
-                border-radius: 4px;
-                margin: 10px 0;
-            }
-        </style></head><body><div class="container">';
-
-        $html .= '<div class="header"><h1>🎓 ' . get_string('enrollmentconfirmation', 'local_moderncommerce') . '</h1></div>';
-
-        $html .= '<div class="content">';
-        $html .= '<p>' . get_string('email_hello', 'local_moderncommerce', fullname($user)) . '</p>';
-        $html .= '<p>' . get_string('email_enrollment_body', 'local_moderncommerce', $course->fullname) . '</p>';
-
-        $html .= '<div class="course-box">';
-        $html .= '<h2>' . $course->fullname . '</h2>';
-        if (!empty($course->summary)) {
-            $html .= '<p>' . format_text($course->summary, FORMAT_HTML) . '</p>';
-        }
-        $html .= '<p><a href="' . $courseurl->out(false) . '" class="mc-button">'
-            . get_string('gotocourse', 'local_moderncommerce') . '</a></p>';
-        $html .= '</div>';
-
-        $html .= '<p>' . get_string('email_ordernumber', 'local_moderncommerce', $ordernumber) . '</p>';
-        $html .= '</div>';
-
-        $html .= self::render_footer_html();
-
-        $html .= '</div></body></html>';
-
-        return $html;
-    }
-
-    /**
      * Render key redemption HTML
      */
     private static function render_key_redemption_html($user, $course, $keycode) {
@@ -742,6 +672,7 @@ class email_notifications {
      * @param string|null $contexturl Deep-link URL.
      * @param int $relatedid Related object id (orderid/courseid).
      * @param bool $inapponly Limit delivery to the Moodle notification area.
+     * @param string|null $deduptag Stable identifier when a single event must not be resent on a later day.
      * @return bool
      */
     private static function notify_hub(
@@ -752,7 +683,8 @@ class email_notifications {
         array $placeholders,
         ?string $contexturl,
         int $relatedid,
-        bool $inapponly = false
+        bool $inapponly = false,
+        ?string $deduptag = null
     ): bool {
         $notification = (new \local_moderncommerce\notifications\notification('local_moderncommerce', $eventkey))
             ->category($category)
@@ -760,6 +692,9 @@ class email_notifications {
             ->to_user($userid)
             ->placeholders($placeholders)
             ->related($relatedid);
+        if ($deduptag !== null) {
+            $notification->dedup_tag($deduptag);
+        }
         if ($inapponly) {
             $notification->channels(['inapp']);
         }

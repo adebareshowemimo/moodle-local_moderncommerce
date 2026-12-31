@@ -21,7 +21,6 @@ use local_moderncommerce\api\bundle_api;
 use local_moderncommerce\api\bundle_enrollment_api;
 use local_moderncommerce\api\order_api;
 use local_moderncommerce\services\enrolment_service;
-use local_moderncommerce\services\guest_checkout_service;
 /**
  * Enrollment observer
  *
@@ -60,15 +59,13 @@ class enrollment_observer {
         }
 
         // Auto-enroll in purchased courses.
-        $user = $DB->get_record('user', ['id' => $order->userid]);
-
         foreach ($items as $item) {
             // Handle bundle enrollment.
             if (!empty($item->bundleid)) {
                 if (!empty($item->enrolled)) {
                     continue;
                 }
-                self::enroll_user_in_bundle($order->userid, $item->bundleid, $orderid, $user);
+                self::enroll_user_in_bundle($order->userid, $item->bundleid, $orderid);
                 continue;
             }
             // Handle individual course enrollment.
@@ -87,7 +84,7 @@ class enrollment_observer {
 
             // Check if already enrolled.
             $context = \context_course::instance($course->id);
-            if (is_enrolled($context, $order->userid)) {
+            if (is_enrolled($context, $order->userid, '', true)) {
                 self::mark_item_enrolled(self::get_order_items_table(), [
                     'orderid' => $orderid, 'courseid' => $course->id,
                 ]);
@@ -96,7 +93,12 @@ class enrollment_observer {
 
             // Enroll user.
             try {
-                self::enroll_user($order->userid, $course->id, $orderid);
+                enrolment_service::enrol_user_in_course($order->userid, $course->id, [
+                    'orderid' => $orderid, 'productid' => (int)($item->productid ?? 0), 'method' => 'purchase',
+                ]);
+                self::mark_item_enrolled(self::get_order_items_table(), [
+                    'orderid' => $orderid, 'courseid' => $course->id,
+                ]);
             } catch (\Exception $e) {
                 // Log error but continue with other enrollments.
                 debugging('Failed to enroll user ' . $order->userid . ' in course ' . $course->id . ': ' .
@@ -111,9 +113,8 @@ class enrollment_observer {
      * @param int $userid User ID
      * @param int $bundleid Bundle ID
      * @param int $orderid Order ID
-     * @param object $user User record (for email)
      */
-    protected static function enroll_user_in_bundle($userid, $bundleid, $orderid, $user) {
+    protected static function enroll_user_in_bundle($userid, $bundleid, $orderid) {
         global $DB;
 
         // Get bundle info.
@@ -140,7 +141,6 @@ class enrollment_observer {
             }
             return;
         }
-        $enrolledcount = 0;
         $processedcount = 0;
         foreach ($bundlecourses as $bundlecourse) {
             $course = $DB->get_record('course', ['id' => $bundlecourse->courseid]);
@@ -150,17 +150,16 @@ class enrollment_observer {
 
             // Check if already enrolled.
             $context = \context_course::instance($course->id);
-            if (is_enrolled($context, $userid)) {
+            if (is_enrolled($context, $userid, '', true)) {
                 $processedcount++;
                 continue;
             }
 
             try {
-                $result = self::enroll_user($userid, $course->id, $orderid, $bundleid);
+                enrolment_service::enrol_user_in_course($userid, $course->id, [
+                    'orderid' => $orderid, 'productid' => (int)$bundleid, 'method' => 'bundle',
+                ]);
                 $processedcount++;
-                if (!empty($result->created)) {
-                    $enrolledcount++;
-                }
             } catch (\Exception $e) {
                 debugging('Failed to enroll user ' . $userid . ' in bundle course ' . $course->id . ': ' .
                 $e->getMessage(), DEBUG_DEVELOPER);
@@ -172,53 +171,6 @@ class enrollment_observer {
                 'orderid' => $orderid, 'bundleid' => $bundleid,
             ]);
         }
-    }
-
-    /**
-     * Enroll user in course
-     *
-     * @param int $userid User ID
-     * @param int $courseid Course ID
-     * @param int $orderid Order ID
-     * @param int $bundleid Optional bundle ID if enrolling via bundle
-     */
-    protected static function enroll_user($userid, $courseid, $orderid, $bundleid = null) {
-
-        global $DB;
-        $result = enrolment_service::enrol_user_in_course($userid, $courseid, [
-            'orderid' => $orderid, 'method' => $bundleid ? 'bundle' : 'purchase',
-        ]);
-        // Mark the order item as enrolled (only for individual courses, bundles marked separately).
-        if (!$bundleid) {
-            self::mark_item_enrolled(self::get_order_items_table(), [
-                'orderid' => $orderid, 'courseid' => $courseid,
-            ]);
-        }
-
-        // Send the enrolment confirmation (gated by enrollmentconfirmation_enabled inside the method).
-        try {
-            $user = $DB->get_record('user', ['id' => $userid]);
-            $course = $DB->get_record('course', ['id' => $courseid]);
-            $order = order_api::get_order((int) $orderid);
-            if ($user && $course && $order) {
-                // The guest's access email covers all courses. Keep the in-app notice for each course.
-                \local_moderncommerce\email_notifications::send_enrollment_confirmation(
-                    $user,
-                    $course,
-                    $order->ordernumber,
-                    inapponly: guest_checkout_service::covers_enrolment_email(
-                        $userid,
-                        $courseid,
-                        $result->userenrolment->id,
-                        $orderid
-                    )
-                );
-            }
-        } catch (\Throwable $e) {
-            debugging('Enrolment confirmation email failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
-        }
-
-        return $result;
     }
 
     /**

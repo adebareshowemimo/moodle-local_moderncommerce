@@ -45,7 +45,7 @@ class guest_checkout_service {
     /**
      * Does a guest access email cover this specific Moodle enrolment?
      *
-     * Also used by the optional enrolment notifier after the enrolment event has been processed.
+     * The separate account access message replaces the store course email, not its in-app notice.
      * Match the grant, not just the buyer, so later unrelated enrolments still get their welcome.
      *
      * @param int $userid Enrolled learner.
@@ -189,11 +189,13 @@ class guest_checkout_service {
         if (!$items || count($items) > 50) {
             throw new \moodle_exception('emptycart', 'local_moderncommerce');
         }
+        $methods = [];
         foreach ($items as $item) {
             $price = price_resolver::resolve_for_product((int)$item->productid, 1, true);
             if (!$price || !in_array($price->producttype, ['course', 'bundle'], true) || !$price->has_stock) {
                 throw new \moodle_exception('guestcheckoutunavailable', 'local_moderncommerce');
             }
+            $methods[$item->productid] = $price->producttype === 'bundle' ? 'bundle' : 'purchase';
         }
         $totals = pricing_api::calculate_cart_totals($items);
         foreach ($items as $item) {
@@ -214,7 +216,7 @@ class guest_checkout_service {
                 ) as $course
             ) {
                 $courses[] = ['courseid' => (int)$course->courseid, 'productid' => (int)$item->productid,
-                    'enrolduration' => (int)($item->enrolduration ?? 0)];
+                    'method' => $methods[$item->productid], 'enrolduration' => (int)($item->enrolduration ?? 0)];
             }
         }
         if (!$courses) {
@@ -689,6 +691,7 @@ class guest_checkout_service {
                 enrolment_service::enrol_user_in_course((int)$record->userid, (int)$course->courseid, [
                     'orderid' => $order->id, 'productid' => (int)$course->productid,
                     'enrolduration' => (int)$course->enrolduration,
+                    'method' => $course->method ?? 'purchase',
                 ]);
             }
             $record->status = 'fulfilled';
@@ -715,6 +718,30 @@ class guest_checkout_service {
     }
 
     /**
+     * Resolve the paid snapshot in checkout order. A bundle can contain the same course as another item.
+     * Use the original product labels as a fallback if a course has since been removed.
+     *
+     * @return string[] Plain course names for the email list renderer.
+     */
+    private static function purchased_course_names(object $record): array {
+        global $DB;
+
+        $snapshot = json_decode($record->payload, false, 512, JSON_THROW_ON_ERROR);
+        $ids = array_unique(array_column($snapshot->courses ?? [], 'courseid'));
+        $courses = $ids ? $DB->get_records_list('course', 'id', $ids, '', 'id, fullname') : [];
+        $names = [];
+        foreach ($ids as $id) {
+            if (isset($courses[$id])) {
+                $names[] = format_string($courses[$id]->fullname, true, ['escape' => false]);
+            }
+        }
+        if (!$names) {
+            $names = array_filter(array_column($snapshot->items ?? [], 'itemname'));
+        }
+        return array_values($names);
+    }
+
+    /**
      * Deliver Moodle's password setup for new users, or a login-required claim link for existing users.
      */
     private static function send_access_email(object $record): void {
@@ -727,6 +754,7 @@ class guest_checkout_service {
             $user = \core_user::get_user($record->userid, '*', MUST_EXIST);
             $templatekey = \local_moderncommerce\email\commerce_seed::GUEST_WELCOME;
             if (\local_moderncommerce\email\notification_catalog::is_enabled($templatekey)) {
+                $courses = self::purchased_course_names($record);
                 $reset = core_login_generate_password_reset($user);
                 $access = guest_access_service::prepare_link();
                 $url = new \moodle_url('/local/moderncommerce/set_password.php', [
@@ -737,9 +765,12 @@ class guest_checkout_service {
                     'firstname' => $user->firstname, 'lastname' => $user->lastname,
                     'fullname' => fullname($user), 'email' => $user->email,
                     'username' => $user->username,
+                    'courses_list' => $courses,
+                    'course_count' => count($courses),
                     'learning_url' => (new \moodle_url('/local/moderncommerce/learner/index.php'))->out(false),
                     'password_request_url' => $access['url'],
-                    'sitename' => format_string(get_site()->fullname, true, ['escape' => false]),
+                    'sitename' => get_config('local_moderncommerce', 'business_name')
+                        ?: format_string(get_site()->fullname, true, ['escape' => false]),
                     'set_password_url' => $url->out(false),
                     'password_expiry_minutes' => (int) floor(($CFG->pwresettime ?? 1800) / MINSECS),
                     'login_url' => (new \moodle_url('/login/index.php'))->out(false),
@@ -765,11 +796,23 @@ class guest_checkout_service {
             $user = (object)['id' => -1, 'email' => $record->email, 'firstname' => '', 'lastname' => '',
                 'firstnamephonetic' => '', 'lastnamephonetic' => '', 'middlename' => '', 'alternatename' => '',
                 'mailformat' => 1, 'maildisplay' => 0, 'emailstop' => 0];
+            // The claim requires an authenticated account. Keep its link out of the notification queue too.
+            $mail = \local_moderncommerce\email\renderer::render_subject_body(
+                get_string('guestcheckoutemailsubject', 'local_moderncommerce'),
+                get_string('guestcheckoutemailhtml', 'local_moderncommerce'),
+                [
+                    // A custom shell must not pick up the name or email of the payment operator.
+                    'firstname' => '', 'lastname' => '', 'fullname' => '', 'email' => $record->email,
+                    'claim_url' => $url->out(false),
+                    'claim_action' => get_string('guestcheckoutclaim', 'local_moderncommerce'),
+                ]
+            );
             $sent = email_to_user(
                 $user,
                 \core_user::get_support_user(),
-                get_string('guestcheckoutemailsubject', 'local_moderncommerce'),
-                str_replace('\n', "\n", get_string('guestcheckoutemailbody', 'local_moderncommerce', $url->out(false)))
+                $mail['subject'],
+                str_replace('\n', "\n", get_string('guestcheckoutemailbody', 'local_moderncommerce', $url->out(false))),
+                $mail['html']
             );
         }
         if (!$sent) {

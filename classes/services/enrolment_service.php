@@ -25,7 +25,7 @@ namespace local_moderncommerce\services;
  */
 class enrolment_service {
     /**
-     * Enrol a user into a course through the enrol_moderncommerce plugin.
+     * Grant course access through Moodle's manual enrolment method.
      *
      * @param int $userid User ID.
      * @param int $courseid Course ID.
@@ -58,9 +58,27 @@ class enrolment_service {
         ]);
 
         $created = false;
+        $newaccess = !$ue || (int)$ue->status !== ENROL_USER_ACTIVE || ($ue->timeend && $ue->timeend <= time());
+        if (!$newaccess && $ue->timestart <= time()) {
+            // Program sync and guest recovery can revisit a teacher's manual enrolment.
+            // Never claim that enrolment for store notifications or a subsequent refund.
+            if (!self::owns_welcome((int)$userid, (int)$courseid, (int)$ue->id)) {
+                return (object)[
+                    'course' => $course,
+                    'instance' => $instance,
+                    'userenrolment' => $ue,
+                    'created' => false,
+                ];
+            }
+            $times->timestart = (int)$ue->timestart;
+        }
         if (!$ue) {
+            // The manual enrolment hook reads the passed instance. Never change the
+            // course setting for teachers or for concurrent non-store enrolments.
+            $quietinstance = clone $instance;
+            $quietinstance->customint1 = ENROL_DO_NOT_SEND_EMAIL;
             $plugin->enrol_user(
-                $instance,
+                $quietinstance,
                 $userid,
                 $roleid ?: null,
                 $times->timestart,
@@ -78,25 +96,16 @@ class enrolment_service {
                 (int)$ue->timestart !== (int)$times->timestart ||
                 (int)$ue->timeend !== (int)$resolvedtimeend;
 
-            if (!$needsupdate) {
-                self::upsert_entitlement_record($userid, $courseid, $instance, $ue, $times, $options);
-
-                return (object)[
-                    'course' => $course,
-                    'instance' => $instance,
-                    'userenrolment' => $ue,
-                    'created' => $created,
-                ];
+            if ($needsupdate) {
+                $plugin->update_user_enrol($instance, $userid, ENROL_USER_ACTIVE, $times->timestart, $resolvedtimeend);
+                $ue = $DB->get_record('user_enrolments', ['id' => $ue->id], '*', MUST_EXIST);
             }
-
-            $ue->status = ENROL_USER_ACTIVE;
-            $ue->timestart = $times->timestart;
-            $ue->timeend = $resolvedtimeend;
-            $ue->timemodified = time();
-            $DB->update_record('user_enrolments', $ue);
         }
 
         self::upsert_entitlement_record($userid, $courseid, $instance, $ue, $times, $options);
+        if ($newaccess && !empty($options['orderid']) && empty($options['enrollkeyid'])) {
+            self::notify_purchase((int)$userid, $course, (int)$ue->id, $options);
+        }
 
         return (object)[
             'course' => $course,
@@ -104,6 +113,47 @@ class enrolment_service {
             'userenrolment' => $ue,
             'created' => $created,
         ];
+    }
+
+    /**
+     * Send once for the new enrolment, including program courses and guest recovery.
+     * A failed notification must not undo paid access.
+     */
+    private static function notify_purchase(int $userid, \stdClass $course, int $ueid, array $options): void {
+        global $DB;
+
+        try {
+            $orderid = (int)$options['orderid'];
+            $order = $DB->get_record('local_moderncommerce_orders', ['id' => $orderid, 'userid' => $userid]);
+            if (!$order || !in_array($order->status, ['paid', 'completed'], true)) {
+                return;
+            }
+            \local_moderncommerce\email_notifications::send_enrollment_confirmation(
+                \core_user::get_user($userid, '*', MUST_EXIST),
+                $course,
+                $order->ordernumber,
+                inapponly: guest_checkout_service::covers_enrolment_email($userid, (int)$course->id, $ueid, $orderid),
+                productid: (int)($options['productid'] ?? 0),
+                userenrolmentid: $ueid
+            );
+        } catch (\Throwable $e) {
+            debugging('Commerce enrolment confirmation failed: ' . $e->getMessage(), DEBUG_DEVELOPER);
+        }
+    }
+
+    /**
+     * Return whether this exact Moodle enrolment belongs to the store.
+     * Optional event listeners can check this after the enrolment is committed.
+     */
+    public static function owns_welcome(int $userid, int $courseid, int $userenrolmentid): bool {
+        global $DB;
+
+        if ($userenrolmentid <= 0) {
+            return false;
+        }
+        $match = ['userid' => $userid, 'courseid' => $courseid, 'userenrolmentid' => $userenrolmentid];
+        return $DB->record_exists('local_moderncommerce_entitlements', $match)
+            || $DB->record_exists('local_moderncommerce_subscription_access', $match);
     }
 
     /**
@@ -145,7 +195,7 @@ class enrolment_service {
             return false;
         }
 
-        if (!self::has_other_active_entitlements((int)$userid, (int)$courseid, (int)$entitlement->id)) {
+        if (self::can_remove_enrolment($entitlement)) {
             $plugin->unenrol_user($instance, $userid);
         }
 
@@ -182,13 +232,7 @@ class enrolment_service {
             return false;
         }
 
-        if (
-            !self::has_other_active_entitlements(
-                (int) $entitlement->userid,
-                (int) $entitlement->courseid,
-                (int) $entitlement->id
-            )
-        ) {
+        if (self::can_remove_enrolment($entitlement)) {
             $instance = empty($entitlement->enrolinstanceid)
                 ? null
                 : $DB->get_record('enrol', ['id' => $entitlement->enrolinstanceid]);
@@ -216,11 +260,6 @@ class enrolment_service {
      * @return \enrol_plugin Enrolment plugin.
      */
     private static function resolve_enrol_plugin(): \enrol_plugin {
-        $preferred = enrol_get_plugin('moderncommerce');
-        if ($preferred && enrol_is_enabled('moderncommerce')) {
-            return $preferred;
-        }
-
         $manual = enrol_get_plugin('manual');
         if ($manual && enrol_is_enabled('manual')) {
             return $manual;
@@ -261,7 +300,6 @@ class enrolment_service {
             'expirynotify' => (int)$plugin->get_config('expirynotify', 0),
             'expirythreshold' => (int)$plugin->get_config('expirythreshold', 86400),
             'customint1' => (int)$plugin->get_config('sendcoursewelcomemessage', ENROL_SEND_EMAIL_FROM_COURSE_CONTACT),
-            'customint2' => (int)$plugin->get_config('welcome_email_template', 0),
         ]);
 
         if (!$instanceid) {
@@ -269,6 +307,20 @@ class enrolment_service {
         }
 
         return $DB->get_record('enrol', ['id' => $instanceid], '*', MUST_EXIST);
+    }
+
+    /**
+     * Never remove a replacement teacher enrolment or access still covered by a subscription.
+     */
+    private static function can_remove_enrolment(\stdClass $grant): bool {
+        global $DB;
+        return !empty($grant->userenrolmentid) && $DB->record_exists('user_enrolments', [
+            'id' => $grant->userenrolmentid, 'enrolid' => $grant->enrolinstanceid, 'userid' => $grant->userid,
+        ]) && !self::has_other_active_entitlements((int)$grant->userid, (int)$grant->courseid, (int)$grant->id)
+            && !\local_moderncommerce\subscription\services\access_service::has_course_access(
+                (int)$grant->userid,
+                (int)$grant->courseid
+            );
     }
 
     /**
@@ -480,9 +532,10 @@ class enrolment_service {
             return $lineage;
         }
 
+        $match = $productid > 0 ? ['productid' => $productid] : ['courseid' => $courseid];
         $item = $DB->get_record(
             'local_moderncommerce_order_items',
-            ['orderid' => $orderid, 'courseid' => $courseid],
+            ['orderid' => $orderid] + $match,
             '*',
             IGNORE_MULTIPLE
         );
