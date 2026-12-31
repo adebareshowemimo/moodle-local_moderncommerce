@@ -542,6 +542,7 @@ class process_recurring_payments extends \core\task\scheduled_task {
             if (class_exists('\\local_moderncommerce\subscription\\services\\email_service')) {
                 email_service::send('recurring_renewal_success', $user, [
                     'plan_name' => $subscription->plan_name,
+                    'billing_cycle' => $subscription->billing_cycle,
                     'amount' => number_format($subscription->price, 2),
                     'currency' => $subscription->currency,
                     'next_date' => userdate(
@@ -574,6 +575,9 @@ class process_recurring_payments extends \core\task\scheduled_task {
             if (class_exists('\\local_moderncommerce\subscription\\services\\email_service')) {
                 email_service::send('payment_failed', $user, [
                     'plan_name' => $subscription->plan_name,
+                    'billing_cycle' => $subscription->billing_cycle,
+                    'currency' => $subscription->currency,
+                    'next_billing_date' => userdate(time() + self::RETRY_INTERVAL_DAYS * DAYSECS),
                     'amount' => number_format($subscription->price, 2),
                     'attempt' => $attempt,
                     'max_attempts' => self::MAX_RETRY_ATTEMPTS,
@@ -629,6 +633,7 @@ class process_recurring_payments extends \core\task\scheduled_task {
             if (class_exists('\\local_moderncommerce\subscription\\services\\email_service')) {
                 email_service::send('upcoming_billing', $user, [
                     'plan_name' => $subscription->plan_name,
+                    'billing_cycle' => $subscription->billing_cycle,
                     'amount' => number_format($subscription->price, 2),
                     'currency' => $subscription->currency,
                     'billing_date' => userdate(

@@ -253,6 +253,14 @@ class queue_manager {
         $body = (string) ($row->body ?? '');
         $applyshell = (string) ($row->channel ?? '') === 'email';
 
+        // Orders can be queued before the buyer selects a gateway, including rows queued by older versions.
+        if (
+            ($row->templatekey ?? '') === 'moderncommerce_order_placed' && empty($placeholders['payment_method'])
+                && !empty($row->relatedid)
+        ) {
+            $placeholders['payment_method'] = \local_moderncommerce\api\order_api::get_payment_method((int)$row->relatedid);
+        }
+
         if (!empty($row->templatekey)) {
             try {
                 $rendered = renderer::render_template((string) $row->templatekey, $placeholders, [

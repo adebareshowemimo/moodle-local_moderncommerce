@@ -110,7 +110,7 @@ class cancel_abandoned_orders extends \core\task\scheduled_task {
             ->to_user((int) $order->userid)
             ->placeholders([
                 'order_number' => $order->ordernumber,
-                'courses_list' => implode('<br>', array_filter($names)),
+                'courses_list' => array_values(array_filter($names)),
             ])
             ->related((int) $order->id);
 

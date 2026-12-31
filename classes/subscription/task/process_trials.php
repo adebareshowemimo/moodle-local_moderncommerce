@@ -75,7 +75,7 @@ class process_trials extends \core\task\scheduled_task {
 
         // Get trial subscriptions ending within 24 hours that haven't been warned.
         $sql = "SELECT s.*, u.id as userid, u.email, u.firstname, u.lastname,
-                       p.name AS plan_name, p.price, p.billing_cycle
+                       p.name AS plan_name, p.price, p.billing_cycle, p.currency
                 FROM {local_moderncommerce_user_subscriptions} s
                 JOIN {user} u ON u.id = s.userid
                 JOIN {local_moderncommerce_subscription_plans} p ON p.id = s.planid
@@ -118,7 +118,7 @@ class process_trials extends \core\task\scheduled_task {
         $autoconvert = get_config('local_moderncommerce', 'trial_auto_convert');
 
         // Get expired trials.
-        $sql = "SELECT s.*, p.name AS plan_name, p.price, p.billing_cycle, p.grace_period_days
+        $sql = "SELECT s.*, p.name AS plan_name, p.price, p.billing_cycle, p.currency, p.grace_period_days
                 FROM {local_moderncommerce_user_subscriptions} s
                 JOIN {local_moderncommerce_subscription_plans} p ON p.id = s.planid
                 WHERE s.status = 'trial'
@@ -211,6 +211,7 @@ class process_trials extends \core\task\scheduled_task {
         $DB->insert_record('local_moderncommerce_subscription_log', $logdata);
 
         // Send conversion notification.
+        $trial->end_date = $now + $duration;
         $this->send_trial_converted_email($trial);
 
         // Recurring payments are handled by the dedicated recurring-payment task.
@@ -288,7 +289,7 @@ class process_trials extends \core\task\scheduled_task {
             return email_service::send('trial_ending', $user, [
                 'plan_name' => $trial->plan_name,
                 'trial_end_date' => userdate($trial->trial_end_date, get_string('strftimedatetime', 'core_langconfig')),
-                'plan_price' => number_format($trial->price, 2),
+                'plan_price' => \local_moderncommerce\services\pricing_service::format_price($trial->price, $trial->currency),
                 'billing_cycle' => $trial->billing_cycle,
                 'convert_url' => (new \moodle_url('/local/moderncommerce/learner/subscription.php'))->out(false),
             ]);
@@ -315,7 +316,8 @@ class process_trials extends \core\task\scheduled_task {
             if (class_exists('\\local_moderncommerce\subscription\\services\\email_service')) {
                 email_service::send('trial_converted', $user, [
                     'plan_name' => $trial->plan_name,
-                    'plan_price' => number_format($trial->price, 2),
+                    'plan_price' => \local_moderncommerce\services\pricing_service::format_price($trial->price, $trial->currency),
+                    'next_billing_date' => userdate($trial->end_date),
                     'billing_cycle' => $trial->billing_cycle,
                     'subscription_url' => (new \moodle_url('/local/moderncommerce/learner/subscription.php'))->out(false),
                 ]);
@@ -342,7 +344,8 @@ class process_trials extends \core\task\scheduled_task {
             if (class_exists('\\local_moderncommerce\subscription\\services\\email_service')) {
                 email_service::send('trial_expired', $user, [
                     'plan_name' => $trial->plan_name,
-                    'plan_price' => number_format($trial->price, 2),
+                    'plan_price' => \local_moderncommerce\services\pricing_service::format_price($trial->price, $trial->currency),
+                    'trial_end_date' => userdate($trial->trial_end_date),
                     'billing_cycle' => $trial->billing_cycle,
                     'subscribe_url' => (new \moodle_url('/local/moderncommerce/learner/index.php'))->out(false) . '#/library',
                 ]);

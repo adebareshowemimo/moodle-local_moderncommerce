@@ -207,32 +207,82 @@ class placeholder_engine {
      * @param string $template Template string with {placeholder} syntax.
      * @param array $data Associative array of data for substitution.
      * @param array $defaults Optional default values for missing placeholders.
+     * @param bool $final Resolve unavailable tokens at delivery instead of leaving them for another pass.
      * @return string Template with placeholders substituted.
      */
-    public function substitute_placeholders($template, $data = [], $defaults = []) {
-        if (empty($template)) {
-            return '';
-        }
-
+    public function substitute_placeholders($template, $data = [], $defaults = [], bool $final = false) {
         $template = $this->normalize_placeholder_syntax($template);
-
         $mergeddata = array_merge($defaults, $data);
 
-        $matches = [];
-        preg_match_all('/\{(\w+)\}/', $template, $matches);
+        // Single pass: text supplied by a customer must never be interpreted as another placeholder.
+        return preg_replace_callback('/\{(\w+)\}/', function ($match) use ($mergeddata, $final) {
+            return $this->get_value_from_data($match[1], $mergeddata) ?? ($final ? '' : $match[0]);
+        }, $template);
+    }
 
-        if (!empty($matches[1])) {
-            foreach ($matches[1] as $placeholder) {
-                $key = '{' . $placeholder . '}';
-                $value = $this->get_value_from_data($placeholder, $mergeddata);
-                if ($value !== null) {
-                    $template = str_replace($key, $value, $template);
-                }
-                // Leave placeholder as-is if not found (allows partial substitution).
-            }
+    /**
+     * Build only known email fragments. Attribute and ordinary text values remain escaped.
+     *
+     * @param string $template HTML template.
+     * @param array $data Placeholder data including site defaults.
+     * @param array $fragments Trusted shell slots produced by the renderer.
+     * @return string
+     */
+    public function render_html(string $template, array $data, array $fragments = []): string {
+        $template = $this->normalize_placeholder_syntax($template);
+        if (empty($data['payment_method'])) {
+            $template = str_replace([' ({payment_method})', ' · {payment_method}'], '', $template);
         }
-
-        return $template;
+        // Omit optional actions (e.g. a renewal with no invoice) instead of sending an empty link.
+        $template = preg_replace_callback(
+            '~<a\b[^>]*\shref=["\x27]\{(\w+)\}["\x27][^>]*>(.*?)</a>~is',
+            function ($match) use ($data) {
+                $url = $this->get_value_from_data($match[1], $data) ?? '';
+                return preg_match('~^(?:https?://|/|mailto:|tel:|\#)~i', $url) ? $match[0] : '';
+            },
+            $template
+        );
+        // Older stored order templates put the table inside a paragraph, which is invalid in email clients.
+        $template = preg_replace('~<p>\s*\{courses_list\}\s*</p>~i', '{courses_list}', $template);
+        $template = preg_replace('~<br\s*/?>\s*\{courses_list\}\s*</p>~i', '</p>{courses_list}', $template);
+        $pattern = '~<(ul|ol|pre)\b([^>]*)>\s*\{(courses_list|cart_items)\}\s*</\1>'
+            . '|<[^>]+>|\{(\w+)\}~i';
+        return preg_replace_callback($pattern, function ($match) use ($data, $fragments) {
+            if (!empty($match[1])) {
+                $tag = strtolower($match[1]);
+                $items = item_list::render($data[$match[3]] ?? '', $tag);
+                $attributes = $this->substitute_placeholders($match[2], $data, [], true);
+                if ($tag === 'pre') {
+                    $wrap = 'white-space:pre-wrap;overflow-wrap:anywhere;';
+                    $attributes = preg_replace('~\bstyle=(["\x27])~i', 'style=$1' . $wrap, $attributes, 1, $count);
+                    if (!$count) {
+                        $attributes .= ' style="' . $wrap . '"';
+                    }
+                }
+                return $items === '' ? '' : "<$tag" . $attributes . ">$items</$tag>";
+            }
+            if ($match[0][0] === '<') {
+                if (preg_match('~^<img\b[^>]*\bsrc=["\x27]\{(\w+)\}["\x27]~i', $match[0], $src) && empty($data[$src[1]])) {
+                    return '';
+                }
+                return $this->substitute_placeholders($match[0], $data, [], true);
+            }
+            $key = $match[4];
+            if (isset($fragments[$key])) {
+                return $fragments[$key];
+            }
+            if ($key === 'courses_list' || $key === 'cart_items') {
+                return item_list::render($data[$key] ?? '');
+            }
+            if ($key === 'go_to_course_button') {
+                $url = (string)($data['course_link'] ?? '');
+                return preg_match('~^https?://~i', $url)
+                    ? \html_writer::link($url, s(get_string('gotocourse', 'local_moderncommerce')), ['class' => 'mc-button'])
+                    : '';
+            }
+            $text = $this->get_value_from_data($key, $data) ?? '';
+            return $key === 'message' ? nl2br($text) : $text;
+        }, $template);
     }
 
     /**
@@ -280,16 +330,14 @@ class placeholder_engine {
         }
 
         if (is_object($value)) {
-            if (method_exists($value, '__toString')) {
-                return (string) $value;
-            }
             if ($value instanceof \moodle_url) {
-                return $value->out(false);
+                $value = $value->out(false);
+            } else if (!method_exists($value, '__toString')) {
+                return '';
             }
-            return '';
         }
 
-        return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
     }
 
     /**
@@ -352,9 +400,9 @@ class placeholder_engine {
             }
         }
 
-        $data['sitename'] = $sitename;
+        $data['sitename'] = $sitename ?: get_site()->fullname;
         $data['siteurl'] = $CFG->wwwroot ?? '';
-        $data['supportemail'] = $supportemail;
+        $data['supportemail'] = $supportemail ?: \core_user::get_support_user()->email;
 
         // Logos (core admin site logo; cron- and email-safe).
         $logo = self::core_logo_url('logo', 0, 200);

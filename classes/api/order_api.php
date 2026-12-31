@@ -90,6 +90,7 @@ class order_api {
      * @param array $allcartitems Server-resolved line snapshots.
      * @param array $calculations Server-calculated totals.
      * @param int|null $cartid Source cart ID.
+     * @param bool $verifiedguestpayment Guest payment settled before the order was created.
      * @return object
      */
     public static function create_snapshot_order(
@@ -98,7 +99,8 @@ class order_api {
         array $billingdetails,
         array $allcartitems,
         array $calculations,
-        ?int $cartid = null
+        ?int $cartid = null,
+        bool $verifiedguestpayment = false
     ): object {
         global $DB, $USER;
         if ($userid <= 0 || !$allcartitems) {
@@ -172,10 +174,13 @@ class order_api {
             ]);
             $event->trigger();
 
-            try {
-                \local_moderncommerce\email_notifications::send_order_confirmation($order, self::get_order_items($orderid));
-            } catch (\Throwable $e) {
-                debugging('Failed to send order confirmation email: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            // The pending state is only internal for a settled guest purchase. Never ask this buyer to pay again.
+            if (!$verifiedguestpayment) {
+                try {
+                    \local_moderncommerce\email_notifications::send_order_confirmation($order, self::get_order_items($orderid));
+                } catch (\Throwable $e) {
+                    debugging('Failed to send order confirmation email: ' . $e->getMessage(), DEBUG_DEVELOPER);
+                }
             }
 
             return $order;

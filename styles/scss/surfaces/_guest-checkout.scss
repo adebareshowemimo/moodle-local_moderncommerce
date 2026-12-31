@@ -157,13 +157,39 @@ body.mc-guest-checkout-layout #page-header {
     }
 
     .mc-guest-checkout__status {
-        padding: 1.5rem;
+        display: grid;
+        gap: 0.75rem;
+        padding: clamp(1.25rem, 3vw, 2rem);
+        text-align: center;
+        overflow-wrap: anywhere;
+
+        .mc-page-title {
+            margin: 0;
+            text-wrap: balance;
+        }
+
+        p {
+            max-width: 65ch;
+            margin: 0 auto;
+            line-height: 1.6;
+            text-wrap: pretty;
+        }
     }
 
     .mc-guest-checkout__status-actions {
         display: flex;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 0.75rem;
+        margin-top: 0.5rem;
+
+        form {
+            margin: 0;
+        }
+
+        .mc-button {
+            white-space: normal;
+        }
     }
 }
 
@@ -180,6 +206,14 @@ body.mc-guest-checkout-layout #page-header {
 }
 
 @media (max-width: 560px) {
+    .mc-guest-checkout .mc-guest-checkout__status-actions {
+        flex-direction: column;
+
+        .mc-button {
+            width: 100%;
+        }
+    }
+
     .mc-guest-checkout .mc-cart-item {
         display: grid;
         grid-template-columns: 3rem minmax(0, 1fr) 2rem;

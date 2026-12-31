@@ -35,9 +35,6 @@
             {{#hasitems}}
                 {{{formhtml}}}
             {{/hasitems}}
-            {{#ispaymentstatus}}
-                <p>{{#str}}guestcheckoutnextsteps, local_moderncommerce{{/str}}</p>
-            {{/ispaymentstatus}}
             <div class="mc-guest-checkout__login">
                 <span>{{#str}}guestcheckoutexistingaccount, local_moderncommerce{{/str}}</span>
                 <a href="{{loginurl}}">{{#str}}login{{/str}}</a>
@@ -59,6 +56,7 @@
                     <h2 class="mc-page-title">{{statustitle}}</h2>
                     {{#claimmessage}}<p>{{claimmessage}}</p>{{/claimmessage}}
                     {{#manualinstructions}}<p>{{manualinstructions}}</p><p><strong>{{manualamount}}</strong></p>{{/manualinstructions}}
+                    <p>{{#str}}guestcheckoutnextsteps, local_moderncommerce{{/str}}</p>
                     <div class="mc-guest-checkout__status-actions">
                         {{{statusactions}}}
                         <a href="{{refreshurl}}" class="mc-button mc-btn-soft">{{#str}}refresh{{/str}}</a>

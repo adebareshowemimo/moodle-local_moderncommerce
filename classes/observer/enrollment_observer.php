@@ -21,6 +21,7 @@ use local_moderncommerce\api\bundle_api;
 use local_moderncommerce\api\bundle_enrollment_api;
 use local_moderncommerce\api\order_api;
 use local_moderncommerce\services\enrolment_service;
+use local_moderncommerce\services\guest_checkout_service;
 /**
  * Enrollment observer
  *
@@ -200,7 +201,18 @@ class enrollment_observer {
             $course = $DB->get_record('course', ['id' => $courseid]);
             $order = order_api::get_order((int) $orderid);
             if ($user && $course && $order) {
-                \local_moderncommerce\email_notifications::send_enrollment_confirmation($user, $course, $order->ordernumber);
+                // The guest's access email covers all courses. Keep the in-app notice for each course.
+                \local_moderncommerce\email_notifications::send_enrollment_confirmation(
+                    $user,
+                    $course,
+                    $order->ordernumber,
+                    inapponly: guest_checkout_service::covers_enrolment_email(
+                        $userid,
+                        $courseid,
+                        $result->userenrolment->id,
+                        $orderid
+                    )
+                );
             }
         } catch (\Throwable $e) {
             debugging('Enrolment confirmation email failed: ' . $e->getMessage(), DEBUG_DEVELOPER);

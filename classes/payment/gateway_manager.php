@@ -694,7 +694,7 @@ class gateway_manager {
             ->placeholders([
                 'order_number' => $order->ordernumber ?? ('#' . $order->id),
                 'order_total' => $total,
-                'courses_list' => implode('<br>', array_filter($names)),
+                'courses_list' => array_values(array_filter($names)),
                 'retry_payment_url' => $url,
             ])
             ->context_url($url)

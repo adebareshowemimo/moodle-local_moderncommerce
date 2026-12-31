@@ -378,7 +378,7 @@ class notify_daily_scan extends \core\task\scheduled_task {
 
         $total = (float) ($invoice->total ?? 0);
         if (class_exists('\local_moderncommerce\services\pricing_service')) {
-            $totaldisplay = \local_moderncommerce\services\pricing_service::format_price($total);
+            $totaldisplay = \local_moderncommerce\services\pricing_service::format_price($total, $invoice->currency ?? null);
         } else {
             $totaldisplay = number_format($total, 2);
         }
@@ -391,11 +391,12 @@ class notify_daily_scan extends \core\task\scheduled_task {
             ->placeholders([
                 'invoice_number' => $invoice->invoicenumber ?? ('#' . $invoice->id),
                 'invoice_total' => $totaldisplay,
-                'invoice_duedate' => !empty($invoice->duedate) ? userdate($invoice->duedate) : '',
+                'invoice_duedate' => !empty($invoice->duedate) ? userdate($invoice->duedate)
+                    : get_string('notprovided', 'local_moderncommerce'),
                 'pay_invoice_url' => $url,
                 'invoice_url' => $url,
                 'invoice_pdf_url' => $url,
-                'organisation_name' => '',
+                'organisation_name' => $invoice->organisation_name ?? '',
             ])
             ->context_url($url)
             ->related((int) $invoice->id);

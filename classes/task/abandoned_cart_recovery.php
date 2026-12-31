@@ -111,10 +111,6 @@ class abandoned_cart_recovery extends \core\task\scheduled_task {
     private function notify_cart(\stdClass $cart, array $names, string $templatekey, string $tag): void {
         global $CFG;
 
-        $items = '';
-        foreach ($names as $name) {
-            $items .= '<li>' . s($name) . '</li>';
-        }
         if (class_exists('\local_moderncommerce\services\pricing_service')) {
             $total = \local_moderncommerce\services\pricing_service::format_price((float) $cart->total);
         } else {
@@ -128,7 +124,7 @@ class abandoned_cart_recovery extends \core\task\scheduled_task {
             ->template($templatekey)
             ->to_user((int) $cart->userid)
             ->placeholders([
-                'cart_items' => $items,
+                'cart_items' => $names,
                 'cart_items_count' => count($names),
                 'cart_total' => $total,
                 'cart_url' => $carturl,

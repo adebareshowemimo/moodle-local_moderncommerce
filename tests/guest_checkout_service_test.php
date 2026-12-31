@@ -17,6 +17,7 @@
 use local_moderncommerce\services\guest_checkout_service as guest;
 use local_moderncommerce\api\cart_api;
 use local_moderncommerce\api\order_api;
+use local_moderncommerce\notifications\local\queue_manager;
 use local_moderncommerce\payment\gateway_manager;
 use local_moderncommerce\payment\stripe_gateway;
 use local_moderncommerce\services\guest_password_service as password_service;
@@ -174,6 +175,7 @@ final class guest_checkout_service_test extends advanced_testcase {
         $this->assertSame(1, $DB->count_records('local_moderncommerce_orders', ['userid' => $saved->userid]));
         $this->assertSame('guest.manual.approved', json_decode($saved->paymentdata)->eventtype);
         $this->assertTrue(is_enrolled(context_course::instance($course->id), $saved->userid, '', true));
+        $this->assertSame(['payment_received'], $this->queued_buyer_emails($saved->userid));
         $sink->close();
     }
 
@@ -872,6 +874,7 @@ final class guest_checkout_service_test extends advanced_testcase {
         $saved = $DB->get_record(guest::TABLE, ['id' => $record->id]);
         $this->assertSame('fulfilled', $saved->status);
         $this->assertSame(0, $DB->count_records('user_password_resets', ['userid' => $saved->userid]));
+        $this->assertEqualsCanonicalizing(['payment_received', 'enrolled'], $this->queued_buyer_emails($saved->userid));
         foreach ($sink->get_messages() as $mail) {
             $this->assertStringNotContainsString('forgot_password.php?token=', quoted_printable_decode($mail->body));
             $this->assertStringNotContainsString('set_password.php?token=', quoted_printable_decode($mail->body));
@@ -1179,6 +1182,76 @@ final class guest_checkout_service_test extends advanced_testcase {
     }
 
     /**
+     * The password link is sent directly. Only the receipt should reach the buyer via the queue.
+     */
+    public function test_guest_receives_only_access_and_receipt_after_replay(): void {
+        global $DB;
+        [$record, $session, $course] = $this->purchase();
+        [$secondcourse, $productid] = $this->purchasable_course();
+        $snapshot = json_decode($record->payload);
+        $snapshot->items[] = (object)[
+            'productid' => $productid, 'courseid' => $secondcourse->id, 'unitprice' => 25,
+            'quantity' => 1, 'itemtype' => 'course', 'itemname' => $secondcourse->fullname,
+        ];
+        $snapshot->courses[] = ['productid' => $productid, 'courseid' => $secondcourse->id, 'enrolduration' => 0];
+        $snapshot->totals->subtotal = $snapshot->totals->total = 50;
+        $DB->set_field(guest::TABLE, 'payload', json_encode($snapshot), ['id' => $record->id]);
+        $session['amount_total'] = 5000;
+        $sink = $this->redirectEmails();
+        guest::confirm_session($session);
+        guest::confirm_session($session);
+        $saved = $DB->get_record(guest::TABLE, ['id' => $record->id], '*', MUST_EXIST);
+        $order = order_api::get_order($saved->orderid);
+        $recipient = ['recipientuserid' => $saved->userid];
+        $table = 'local_moderncommerce_notify_queue';
+        $this->assertSame(['payment_received'], $this->queued_buyer_emails($saved->userid));
+        $this->assertFalse($DB->record_exists($table, $recipient + ['eventkey' => 'order_placed']));
+        foreach ([$course, $secondcourse] as $purchased) {
+            $this->assertTrue(is_enrolled(context_course::instance($purchased->id), $saved->userid, '', true));
+            $this->assertTrue($DB->record_exists($table, $recipient + [
+                'eventkey' => 'enrolled', 'channel' => 'inapp', 'relatedid' => $purchased->id,
+            ]));
+        }
+        $this->assertTrue($DB->record_exists($table, ['eventkey' => 'new_sale', 'relatedid' => $order->id]));
+        queue_manager::process_pending();
+        $emails = array_values(array_filter($sink->get_messages(), static fn($mail) => $mail->to === $record->email));
+        $sink->close();
+        $this->assertCount(2, $emails);
+        $this->assertStringContainsString('set_password.php?token=', quoted_printable_decode($emails[0]->body));
+        $this->assertStringContainsString($order->ordernumber, $emails[1]->subject);
+        $receipt = quoted_printable_decode($emails[1]->body);
+        $this->assertStringContainsString('<th scope="col"', $receipt);
+        $this->assertStringContainsString('Stripe', $receipt);
+        $this->assertStringNotContainsString('&lt;table', $receipt);
+        $this->assertStringNotContainsString('{payment_method}', $receipt);
+        $this->assertStringContainsString($course->fullname, quoted_printable_decode($emails[1]->body));
+        $this->assertStringContainsString($secondcourse->fullname, quoted_printable_decode($emails[1]->body));
+    }
+
+    /**
+     * The optional notifier must still send welcomes for unrelated enrolments of the same buyer.
+     */
+    public function test_guest_welcome_covers_only_the_purchased_enrolment(): void {
+        global $DB;
+        if (!class_exists(\local_modernenrolnotifier\local\queue_manager::class)) {
+            $this->markTestSkipped('Modern Enrolment Notifier is not installed.');
+        }
+        set_config('enable_globally', 1, 'local_modernenrolnotifier');
+        [$record, $session, $course] = $this->purchase();
+        $sink = $this->redirectEmails();
+        guest::confirm_session($session);
+        $userid = $DB->get_field(guest::TABLE, 'userid', ['id' => $record->id], MUST_EXIST);
+        $other = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->enrol_user($userid, $other->id, 'student', 'manual');
+        \local_modernenrolnotifier\local\queue_manager::process_pending();
+        $sink->close();
+        $table = 'local_modernenrolnotifier_q';
+        $recipient = ['recipientuserid' => $userid, 'channel' => 'email'];
+        $this->assertTrue($DB->record_exists($table, $recipient + ['courseid' => $course->id, 'status' => 'cancelled']));
+        $this->assertTrue($DB->record_exists($table, $recipient + ['courseid' => $other->id, 'status' => 'sent']));
+    }
+
+    /**
      * An unpaid Checkout Session cannot create a Moodle account.
      */
     public function test_unpaid_payment_never_provisions(): void {
@@ -1231,6 +1304,7 @@ final class guest_checkout_service_test extends advanced_testcase {
         $saved = $DB->get_record(guest::TABLE, ['id' => $record->id]);
         $this->assertSame('fulfilled', $saved->status);
         $this->assertEquals($existing->id, $saved->userid);
+        $this->assertSame(['payment_received'], $this->queued_buyer_emails($existing->id));
         $this->assertTrue(is_enrolled(context_course::instance($course->id), $existing->id, '', true));
         $this->assertSame(1, $DB->count_records('user', ['email' => $record->email]));
         $this->assertSame(0, $DB->count_records('user_password_resets', ['userid' => $existing->id]));
@@ -1352,16 +1426,43 @@ final class guest_checkout_service_test extends advanced_testcase {
         $this->assertSame('pending', $order->status);
         $this->assertEquals(25, $order->total);
         $this->assertEquals($buyer->id, $order->userid);
+        $recipient = ['recipientuserid' => $buyer->id, 'channel' => 'email'];
+        $pending = $DB->get_record('local_moderncommerce_notify_queue', $recipient + [
+            'eventkey' => 'order_placed', 'relatedid' => $order->id,
+        ], '*', MUST_EXIST);
+        $data = json_decode($pending->placeholders, true);
+        $this->assertSame('Stripe', $data['payment_method']);
+        $mail = \local_moderncommerce\email\renderer::render_template($pending->templatekey, $data);
+        $this->assertStringContainsString('(Stripe)', $mail['body']);
+        $this->assertStringContainsString('<th scope="col"', $mail['body']);
+        $this->assertStringContainsString($course->fullname, $mail['body']);
+        $this->assertStringNotContainsString('&lt;table', $mail['html']);
         order_api::update_order_status($order->id, 'paid');
+        $this->assertTrue($DB->record_exists('local_moderncommerce_notify_queue', $recipient + [
+            'eventkey' => 'enrolled', 'relatedid' => $course->id,
+        ]));
         $this->assertSame(0, cart_api::get_cart_count($buyer->id));
         $this->assertTrue(is_enrolled(context_course::instance($course->id), $buyer->id, '', true));
         $sink->close();
     }
 
     /**
-     * Create a server snapshot matching a successful Stripe session without making external requests.
+     * Return commerce email events for one buyer, excluding in-app and operational notifications.
      */
-    private function purchase(string $email = 'buyer@example.com'): array {
+    private function queued_buyer_emails(int $userid): array {
+        global $DB;
+        return $DB->get_fieldset_select(
+            'local_moderncommerce_notify_queue',
+            'eventkey',
+            'recipientuserid = ? AND channel = ?',
+            [$userid, 'email']
+        );
+    }
+
+    /**
+     * Create an active course product and return the course and product ID.
+     */
+    private function purchasable_course(): array {
         global $DB;
         $course = $this->getDataGenerator()->create_course();
         $productid = $DB->insert_record('local_moderncommerce_products', (object)[
@@ -1373,6 +1474,15 @@ final class guest_checkout_service_test extends advanced_testcase {
             'productid' => $productid, 'courseid' => $course->id, 'relationtype' => 'included',
             'sortorder' => 0, 'required' => 1, 'timecreated' => time(),
         ]);
+        return [$course, $productid];
+    }
+
+    /**
+     * Create a server snapshot matching a successful Stripe session without making external requests.
+     */
+    private function purchase(string $email = 'buyer@example.com'): array {
+        global $DB;
+        [$course, $productid] = $this->purchasable_course();
         $payload = [
             'billing' => ['firstname' => 'Test', 'lastname' => 'Buyer', 'email' => $email],
             'items' => [(object)['productid' => $productid, 'courseid' => $course->id,

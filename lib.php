@@ -555,15 +555,17 @@ function local_moderncommerce_prepare_order_placeholders($order, $items, $user) 
     $data['order_number'] = $order->ordernumber;
     $data['order_date'] = userdate($order->timecreated);
     $data['order_status'] = get_string('status_' . $order->status, 'local_moderncommerce');
-    $data['subtotal'] = local_moderncommerce_format_amount($order->subtotal);
-    $data['discount'] = local_moderncommerce_format_amount($order->discount);
-    $data['tax'] = local_moderncommerce_format_amount($order->tax);
-    $data['order_total'] = local_moderncommerce_format_amount($order->total);
+    $method = $order->paymentmethod ?? \local_moderncommerce\api\order_api::get_payment_method((int)$order->id);
+    $data['payment_method'] = ucfirst((string)$method);
+    $data['subtotal'] = \local_moderncommerce\services\pricing_service::format_order_price($order->subtotal, $order);
+    $data['discount'] = \local_moderncommerce\services\pricing_service::format_order_price($order->discount, $order);
+    $data['tax'] = \local_moderncommerce\services\pricing_service::format_order_price($order->tax, $order);
+    $data['order_total'] = \local_moderncommerce\services\pricing_service::format_order_price($order->total, $order);
     $data['currency'] = $order->currency;
     $data['coupon_code'] = !empty($order->couponcode) ? $order->couponcode : '';
 
     // Course list.
-    $data['courses_list'] = local_moderncommerce_format_course_list($items);
+    $data['courses_list'] = local_moderncommerce_email_course_rows($items, $order);
     $data['course_count'] = count($items);
 
     // Action links.
@@ -606,20 +608,21 @@ function local_moderncommerce_prepare_payment_placeholders($order, $transaction,
     $fee = (float)($transaction->fee ?? 0);
     $data['transaction_id'] = $transaction->gatewaytransactionid
         ?? ($transaction->transactionid ?? ($transaction->reference ?? ''));
-    $data['payment_method'] = ucfirst((string)($transaction->gateway ?? ''));
+    $data['payment_method'] = ucfirst((string)($transaction->gateway ?? $order->paymentmethod ?? ''));
     $data['payment_date'] = userdate($transaction->timecreated ?? time());
-    $data['amount_paid'] = local_moderncommerce_format_amount($amount);
-    $data['payment_fee'] = local_moderncommerce_format_amount($fee);
-    $data['net_amount'] = local_moderncommerce_format_amount($transaction->netamount ?? max(0, $amount - $fee));
+    $data['amount_paid'] = \local_moderncommerce\services\pricing_service::format_order_price($amount, $order);
+    $data['payment_fee'] = \local_moderncommerce\services\pricing_service::format_order_price($fee, $order);
+    $net = $transaction->netamount ?? max(0, $amount - $fee);
+    $data['net_amount'] = \local_moderncommerce\services\pricing_service::format_order_price($net, $order);
     $data['transaction_reference'] = $transaction->reference ?? '';
 
     // Order details.
     $data['order_number'] = $order->ordernumber;
-    $data['order_total'] = local_moderncommerce_format_amount($order->total);
+    $data['order_total'] = \local_moderncommerce\services\pricing_service::format_order_price($order->total, $order);
     $data['currency'] = $order->currency;
 
     // Courses purchased.
-    $data['courses_list'] = local_moderncommerce_format_course_list($items);
+    $data['courses_list'] = local_moderncommerce_email_course_rows($items, $order);
     $data['course_count'] = count($items);
 
     // Access information.
@@ -776,22 +779,23 @@ function local_moderncommerce_prepare_refund_placeholders($order, $refund, $user
     $data['email'] = $user->email;
 
     // Refund details.
-    $data['refund_amount'] = local_moderncommerce_format_amount($refund->amount);
+    $data['refund_amount'] = \local_moderncommerce\services\pricing_service::format_order_price($refund->amount, $order);
     $data['refund_reason'] = $refund->reason;
     $data['refund_date'] = userdate($refund->timecreated);
     $paymentmethod = \local_moderncommerce\api\order_api::get_payment_method((int) $order->id);
     $data['refund_method'] = $paymentmethod ?: get_string('originalpaymentmethod', 'local_moderncommerce');
-    $data['refund_reference'] = !empty($refund->reference) ? $refund->reference : '';
+    $data['payment_method'] = $data['refund_method'];
+    $data['refund_reference'] = ($refund->reference ?? '') ?: ($refund->refundreference ?? (string)($refund->id ?? ''));
     $data['processing_time'] = get_string('refundprocessingtime', 'local_moderncommerce');
 
     // Order information.
     $data['order_number'] = $order->ordernumber;
     $data['order_date'] = userdate($order->timecreated);
-    $data['original_amount'] = local_moderncommerce_format_amount($order->total);
+    $data['original_amount'] = \local_moderncommerce\services\pricing_service::format_order_price($order->total, $order);
 
     // Courses affected.
     $items = \local_moderncommerce\api\order_api::get_order_items((int) $order->id);
-    $data['courses_list'] = local_moderncommerce_format_course_list($items);
+    $data['courses_list'] = local_moderncommerce_email_course_rows($items, $order);
     $data['unenrollment_notice'] = get_string('unenrollmentnotice', 'local_moderncommerce');
 
     // Support.
@@ -814,36 +818,29 @@ function local_moderncommerce_prepare_refund_placeholders($order, $refund, $user
  * @return string HTML table
  */
 function local_moderncommerce_format_course_list($items) {
-    if (empty($items)) {
-        return '';
-    }
+    return \local_moderncommerce\email\item_list::table(local_moderncommerce_email_course_rows($items));
+}
 
-    $html = '<table style="width:100%;border-collapse:collapse;margin:20px 0;">';
-    $html .= '<thead><tr>';
-    $html .= '<th style="padding:10px;text-align:left;border-bottom:1px solid #ddd;background:#f0f0f0;">'
-        . get_string('course', 'local_moderncommerce') . '</th>';
-    $html .= '<th style="padding:10px;text-align:left;border-bottom:1px solid #ddd;background:#f0f0f0;">'
-        . get_string('price', 'local_moderncommerce') . '</th>';
-    $html .= '</tr></thead>';
-    $html .= '<tbody>';
-
+/**
+ * Keep line items as data until the email is rendered, including through the notification queue.
+ *
+ * @param array $items Order items.
+ * @param stdClass|null $order Order with its currency snapshot.
+ * @return array
+ */
+function local_moderncommerce_email_course_rows(array $items, ?stdClass $order = null): array {
+    $rows = [];
     foreach ($items as $item) {
-        if (!empty($item->bundleid)) {
-            $itemname = $item->bundlename ?: $item->coursename ?: get_string('bundle', 'local_moderncommerce');
-        } else {
-            $itemname = $item->coursename ?: $item->itemname ?: get_string('course', 'local_moderncommerce');
-        }
-
-        $html .= '<tr>';
-        $html .= '<td style="padding:10px;border-bottom:1px solid #ddd;">' . $itemname . '</td>';
-        $html .= '<td style="padding:10px;border-bottom:1px solid #ddd;">'
-            . local_moderncommerce_format_amount($item->total) . '</td>';
-        $html .= '</tr>';
+        $name = !empty($item->bundleid) ? ($item->bundlename ?? '') : '';
+        $name = $name ?: ($item->coursename ?? '') ?: ($item->itemname ?? '') ?: ($item->productname ?? '');
+        $rows[] = [
+            'name' => $name ?: get_string(empty($item->bundleid) ? 'course' : 'bundle', 'local_moderncommerce'),
+            'price' => $order
+                ? \local_moderncommerce\services\pricing_service::format_order_price($item->total, $order)
+                : local_moderncommerce_format_amount($item->total, $item->currency ?? null),
+        ];
     }
-
-    $html .= '</tbody></table>';
-
-    return $html;
+    return $rows;
 }
 
 /**

@@ -100,7 +100,10 @@ class demo_seed {
                     '<p>Amount: <strong>{order_total}</strong></p>' .
                     '<p>You can access your receipt <a href="{order_view_link}">here</a>.</p>' .
                     '<p>Happy learning,<br>{sitename}</p>'),
-                'placeholders' => json_encode(['order_number', 'order_date', 'course_name', 'order_total', 'firstname', 'fullname', 'sitename', 'siteurl']),
+                'placeholders' => json_encode([
+                    'order_number', 'order_date', 'course_name', 'order_total', 'firstname', 'fullname',
+                    'sitename', 'siteurl', 'order_view_link',
+                ]),
             ],
             [
                 'template_key' => 'moderncommerce_purchase_instructor_notification',

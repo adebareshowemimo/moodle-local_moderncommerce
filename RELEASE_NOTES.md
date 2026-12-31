@@ -1,5 +1,16 @@
 # ModernCommerce release notes
 
+## ModernCommerce 2.7.8
+
+Moodle build `2026123000`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.
+
+- Moves account access instructions into the centre of the guest checkout confirmation and improves spacing around the action buttons.
+- Prevents payment requests after a verified guest payment. When the account access email covers enrolment, Modern Commerce keeps the course notification in Moodle and sends the buyer the access email and receipt.
+- Renders course and price tables, cart lists and action buttons correctly in HTML emails. Fixes missing payment methods and keeps plain-text copies readable.
+- Corrects subscription billing, trial and renewal details. Improves mobile wrapping, email previews and messages for offers without a coupon code.
+
+Existing templates are preserved. Separate enrolment notification plugins control their own emails.
+
 ## ModernCommerce 2.7.7
 
 Moodle build `2026121705`. Supports Moodle 5.2 and 5.3 and requires PHP 8.3 or later.

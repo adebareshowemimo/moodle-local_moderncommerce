@@ -32,8 +32,6 @@ use local_moderncommerce\services\commerce_settings_service;
 use local_moderncommerce\services\pricing_service;
 use local_moderncommerce\api\email_api;
 use local_moderncommerce\email\notification_catalog;
-use local_moderncommerce\email\placeholder_engine;
-use local_moderncommerce\email\renderer;
 
 /**
  * Sends Modern Commerce order notification emails.
@@ -85,7 +83,6 @@ class email_notifications {
             'order_number' => $order->ordernumber,
             'order_date' => userdate($order->timecreated),
             'order_total' => pricing_service::format_order_price((float) $order->total, $order),
-            'courses_list' => self::items_to_courses_list($items),
             'retry_payment_url' => $CFG->wwwroot . '/local/moderncommerce/order.php?id=' . $order->id,
         ];
         if (
@@ -102,7 +99,7 @@ class email_notifications {
             return true;
         }
 
-        $placeholders = local_moderncommerce_prepare_order_placeholders($order, $items, $user);
+        $placeholders = $hubplaceholders;
         if (
             self::send_configured_template(
                 $user,
@@ -119,21 +116,16 @@ class email_notifications {
         $subject = get_config('local_moderncommerce', 'orderconfirmation_subject');
         if (empty($subject)) {
             $subject = get_string('email_orderconfirmation_subject', 'local_moderncommerce', $order->ordernumber);
-        } else {
-            // Replace placeholders in subject.
-            $subject = self::replace_simple_placeholders($subject, $placeholders);
         }
 
         $body = get_config('local_moderncommerce', 'orderconfirmation_body');
         if (!empty($body)) {
-            $messagehtml = self::replace_simple_placeholders($body, $placeholders);
+            $messagehtml = $body;
         } else {
             $messagehtml = self::render_order_confirmation_html($order, $items, $user);
         }
 
-        $messagetext = html_to_text($messagehtml);
-
-        return self::send_email($user, $subject, $messagehtml, $messagetext);
+        return self::send_email($user, $subject, $messagehtml, $placeholders);
     }
 
     /**
@@ -162,8 +154,6 @@ class email_notifications {
             'order_number' => $order->ordernumber,
             'order_date' => userdate($order->timecreated),
             'order_total' => pricing_service::format_order_price((float) $order->total, $order),
-            'payment_method' => ucfirst((string) ($transaction->gateway ?? '')),
-            'courses_list' => self::items_to_courses_list($items),
             'my_courses_url' => $CFG->wwwroot . '/my/',
             'order_view_link' => $CFG->wwwroot . '/local/moderncommerce/order.php?id=' . $order->id,
         ];
@@ -181,7 +171,7 @@ class email_notifications {
             return true;
         }
 
-        $placeholders = local_moderncommerce_prepare_payment_placeholders($order, $transaction, $items, $user);
+        $placeholders = $hubplaceholders;
         if (
             self::send_configured_template(
                 $user,
@@ -198,20 +188,16 @@ class email_notifications {
         $subject = get_config('local_moderncommerce', 'paymentreceipt_subject');
         if (empty($subject)) {
             $subject = get_string('email_paymentreceipt_subject', 'local_moderncommerce', $order->ordernumber);
-        } else {
-            $subject = self::replace_simple_placeholders($subject, $placeholders);
         }
 
         $body = get_config('local_moderncommerce', 'paymentreceipt_body');
         if (!empty($body)) {
-            $messagehtml = self::replace_simple_placeholders($body, $placeholders);
+            $messagehtml = $body;
         } else {
             $messagehtml = self::render_payment_receipt_html($order, $transaction, $items, $user);
         }
 
-        $messagetext = html_to_text($messagehtml);
-
-        return self::send_email($user, $subject, $messagehtml, $messagetext);
+        return self::send_email($user, $subject, $messagehtml, $placeholders);
     }
 
     /**
@@ -220,9 +206,10 @@ class email_notifications {
      * @param object $user User record
      * @param object $course Course record
      * @param string $ordernumber Order number
+     * @param bool $inapponly Whether the purchase already includes a separate account access email.
      * @return bool Success status
      */
-    public static function send_enrollment_confirmation($user, $course, $ordernumber) {
+    public static function send_enrollment_confirmation($user, $course, $ordernumber, bool $inapponly = false) {
         global $CFG;
 
         // Check if email is enabled.
@@ -245,13 +232,15 @@ class email_notifications {
                 (int) $user->id,
                 $hubplaceholders,
                 $courseurl,
-                (int) $course->id
+                (int) $course->id,
+                $inapponly
             )
+            || $inapponly
         ) {
             return true;
         }
 
-        $placeholders = local_moderncommerce_prepare_enrollment_placeholders($user, $course, $ordernumber);
+        $placeholders = $hubplaceholders;
         if (
             self::send_configured_template(
                 $user,
@@ -271,20 +260,16 @@ class email_notifications {
             $a->coursename = $course->fullname;
             $a->ordernumber = $ordernumber;
             $subject = get_string('email_enrollment_subject', 'local_moderncommerce', $a);
-        } else {
-            $subject = self::replace_simple_placeholders($subject, $placeholders);
         }
 
         $body = get_config('local_moderncommerce', 'enrollmentconfirmation_body');
         if (!empty($body)) {
-            $messagehtml = self::replace_simple_placeholders($body, $placeholders);
+            $messagehtml = $body;
         } else {
             $messagehtml = self::render_enrollment_html($user, $course, $ordernumber);
         }
 
-        $messagetext = html_to_text($messagehtml);
-
-        return self::send_email($user, $subject, $messagehtml, $messagetext);
+        return self::send_email($user, $subject, $messagehtml, $placeholders);
     }
 
     /**
@@ -324,7 +309,7 @@ class email_notifications {
             return true;
         }
 
-        $placeholders = local_moderncommerce_prepare_key_placeholders($user, $course, $keycode);
+        $placeholders = $hubplaceholders;
         if (
             self::send_configured_template(
                 $user,
@@ -344,20 +329,16 @@ class email_notifications {
             $a->coursename = $course->fullname;
             $a->keycode = $keycode;
             $subject = get_string('email_keyredemption_subject', 'local_moderncommerce', $a);
-        } else {
-            $subject = self::replace_simple_placeholders($subject, $placeholders);
         }
 
         $body = get_config('local_moderncommerce', 'keyredemption_body');
         if (!empty($body)) {
-            $messagehtml = self::replace_simple_placeholders($body, $placeholders);
+            $messagehtml = $body;
         } else {
             $messagehtml = self::render_key_redemption_html($user, $course, $keycode);
         }
 
-        $messagetext = html_to_text($messagehtml);
-
-        return self::send_email($user, $subject, $messagehtml, $messagetext);
+        return self::send_email($user, $subject, $messagehtml, $placeholders);
     }
 
     /**
@@ -398,7 +379,7 @@ class email_notifications {
             return true;
         }
 
-        $placeholders = local_moderncommerce_prepare_refund_placeholders($order, $refund, $user);
+        $placeholders = $hubplaceholders;
         if (
             self::send_configured_template(
                 $user,
@@ -415,20 +396,16 @@ class email_notifications {
         $subject = get_config('local_moderncommerce', 'refundconfirmation_subject');
         if (empty($subject)) {
             $subject = get_string('email_refund_subject', 'local_moderncommerce', $order->ordernumber);
-        } else {
-            $subject = self::replace_simple_placeholders($subject, $placeholders);
         }
 
         $body = get_config('local_moderncommerce', 'refundconfirmation_body');
         if (!empty($body)) {
-            $messagehtml = self::replace_simple_placeholders($body, $placeholders);
+            $messagehtml = $body;
         } else {
             $messagehtml = self::render_refund_html($order, $refund, $user);
         }
 
-        $messagetext = html_to_text($messagehtml);
-
-        return self::send_email($user, $subject, $messagehtml, $messagetext);
+        return self::send_email($user, $subject, $messagehtml, $placeholders);
     }
 
     /**
@@ -447,7 +424,6 @@ class email_notifications {
         $placeholders = local_moderncommerce_prepare_order_placeholders($order, $items, $user) + [
             'order_number' => $order->ordernumber,
             'order_total' => pricing_service::format_order_price((float) $order->total, $order),
-            'courses_list' => self::items_to_courses_list($items),
             'retry_payment_url' => $checkouturl,
             'checkout_url' => $checkouturl,
             'reminder_number' => (int) $remindernum,
@@ -477,7 +453,7 @@ class email_notifications {
         $orderurl = $CFG->wwwroot . '/local/moderncommerce/order.php?id=' . $order->id;
         $placeholders = [
             'order_number' => $order->ordernumber,
-            'courses_list' => self::items_to_courses_list($items),
+            'courses_list' => local_moderncommerce_email_course_rows($items, $order),
             'order_view_link' => $orderurl,
         ];
 
@@ -533,23 +509,11 @@ class email_notifications {
             . get_string('orderstatus_' . $order->status, 'local_moderncommerce') . '</p>';
 
         $html .= '<h3>' . get_string('orderitems', 'local_moderncommerce') . '</h3>';
-        $html .= '<table class="order-table">';
-        $html .= '<thead><tr><th>' . get_string('course', 'local_moderncommerce') . '</th><th>'
-            . get_string('price', 'local_moderncommerce') . '</th></tr></thead>';
-        $html .= '<tbody>';
-
-        foreach ($items as $item) {
-            $itemname = self::get_item_display_name($item);
-            $html .= '<tr><td>' . $itemname . '</td><td>' .
-                pricing_service::format_order_price((float)$item->total, $order) . '</td></tr>';
-        }
-
-        $html .= '<tr class="total-row"><td>' . get_string('total', 'local_moderncommerce') . '</td><td>' .
-            pricing_service::format_order_price((float)$order->total, $order) . '</td></tr>';
-        $html .= '</tbody></table>';
+        $html .= '{courses_list}';
+        $html .= '<p><strong>' . get_string('total', 'local_moderncommerce') . ' {order_total}</strong></p>';
 
         $html .= '<p><a href="' . $CFG->wwwroot . '/local/moderncommerce/order.php?id=' . $order->id .
-            '" class="button">' . get_string('vieworder', 'local_moderncommerce') . '</a></p>';
+            '" class="mc-button">' . get_string('vieworder', 'local_moderncommerce') . '</a></p>';
 
         $html .= '<p>' . get_string('email_thankyou', 'local_moderncommerce') . '</p>';
         $html .= '</div>';
@@ -603,20 +567,8 @@ class email_notifications {
         $html .= '</div>';
 
         $html .= '<h3>' . get_string('purchaseditems', 'local_moderncommerce') . '</h3>';
-        $html .= '<table class="order-table">';
-        $html .= '<thead><tr><th>' . get_string('course', 'local_moderncommerce') . '</th><th>'
-            . get_string('price', 'local_moderncommerce') . '</th></tr></thead>';
-        $html .= '<tbody>';
-
-        foreach ($items as $item) {
-            $itemname = self::get_item_display_name($item);
-            $html .= '<tr><td>' . $itemname . '</td><td>' .
-                pricing_service::format_order_price((float)$item->total, $order) . '</td></tr>';
-        }
-
-        $html .= '<tr class="total-row"><td>' . get_string('total', 'local_moderncommerce') . '</td><td>' .
-            pricing_service::format_order_price((float)$order->total, $order) . '</td></tr>';
-        $html .= '</tbody></table>';
+        $html .= '{courses_list}';
+        $html .= '<p><strong>' . get_string('total', 'local_moderncommerce') . ' {order_total}</strong></p>';
 
         $html .= '<p>' . get_string('email_accesscourses', 'local_moderncommerce') . '</p>';
         $html .= '</div>';
@@ -665,7 +617,7 @@ class email_notifications {
         if (!empty($course->summary)) {
             $html .= '<p>' . format_text($course->summary, FORMAT_HTML) . '</p>';
         }
-        $html .= '<p><a href="' . $courseurl->out(false) . '" class="button">'
+        $html .= '<p><a href="' . $courseurl->out(false) . '" class="mc-button">'
             . get_string('gotocourse', 'local_moderncommerce') . '</a></p>';
         $html .= '</div>';
 
@@ -724,7 +676,7 @@ class email_notifications {
         $html .= '</div>';
 
         $html .= '<h3>' . $course->fullname . '</h3>';
-        $html .= '<p><a href="' . $courseurl->out(false) . '" class="button">'
+        $html .= '<p><a href="' . $courseurl->out(false) . '" class="mc-button">'
             . get_string('gotocourse', 'local_moderncommerce') . '</a></p>';
         $html .= '</div>';
 
@@ -789,6 +741,7 @@ class email_notifications {
      * @param array $placeholders Entity placeholder data.
      * @param string|null $contexturl Deep-link URL.
      * @param int $relatedid Related object id (orderid/courseid).
+     * @param bool $inapponly Limit delivery to the Moodle notification area.
      * @return bool
      */
     private static function notify_hub(
@@ -798,7 +751,8 @@ class email_notifications {
         int $userid,
         array $placeholders,
         ?string $contexturl,
-        int $relatedid
+        int $relatedid,
+        bool $inapponly = false
     ): bool {
         $notification = (new \local_moderncommerce\notifications\notification('local_moderncommerce', $eventkey))
             ->category($category)
@@ -806,6 +760,9 @@ class email_notifications {
             ->to_user($userid)
             ->placeholders($placeholders)
             ->related($relatedid);
+        if ($inapponly) {
+            $notification->channels(['inapp']);
+        }
         if (!empty($contexturl)) {
             $notification->context_url($contexturl);
         }
@@ -848,7 +805,7 @@ class email_notifications {
     }
 
     /**
-     * Build a <br>-separated list of order item display names.
+     * Build a plain list of product names for the sales alert.
      *
      * @param array $items Order items.
      * @return string
@@ -858,32 +815,14 @@ class email_notifications {
         foreach ($items as $item) {
             $names[] = self::get_item_display_name($item);
         }
-        return implode('<br>', $names);
+        return implode(', ', $names);
     }
 
     /**
      * Send email using Moodle's email API
      */
-    private static function send_email($user, $subject, $messagehtml, $messagetext) {
-        $noreplyuser = \core_user::get_noreply_user();
-
-        try {
-            $bodyhtml = self::extract_body_content((string) $messagehtml);
-            $rendered = renderer::render_subject_body((string) $subject, $bodyhtml);
-            $subject = $rendered['subject'];
-            $messagehtml = $rendered['html'];
-            $messagetext = $rendered['plain'];
-        } catch (\Throwable $e) {
-            debugging('Error applying Modern Commerce email shell: ' . $e->getMessage(), DEBUG_DEVELOPER);
-        }
-
-        return email_to_user(
-            $user,
-            $noreplyuser,
-            $subject,
-            $messagetext,
-            $messagehtml
-        );
+    private static function send_email($user, $subject, $messagehtml, array $placeholders) {
+        return email_api::send_subject_body($user, $subject, self::extract_body_content($messagehtml), $placeholders);
     }
 
     /**
@@ -981,23 +920,5 @@ class email_notifications {
         $html .= '</p></div>';
 
         return $html;
-    }
-
-    /**
-     * Simple placeholder replacement for configured subject/body
-     *
-     * @param string $text Text with placeholders
-     * @param array $placeholders Key-value pairs for replacement
-     * @return string Text with placeholders replaced
-     */
-    private static function replace_simple_placeholders($text, $placeholders) {
-        if ($text === '' || $text === null) {
-            return (string)$text;
-        }
-
-        $globaldefaults = placeholder_engine::get_global_placeholder_values();
-        $engine = new placeholder_engine();
-
-        return $engine->substitute_placeholders($text, $placeholders, $globaldefaults);
     }
 }

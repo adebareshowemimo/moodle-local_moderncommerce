@@ -55,15 +55,10 @@ class send_contact_email extends \core\task\adhoc_task {
             'submitted_at' => userdate($contact->timecreated),
         ];
 
-        // Get global placeholders.
-        $globals = class_exists('\local_moderncommerce\email\placeholder_engine')
-            ? \local_moderncommerce\email\placeholder_engine::get_global_placeholder_values()
-            : [];
-
         if ($type === 'autoreply') {
-            $this->send_autoreply($contact, $templatedata, $globals);
+            $this->send_autoreply($contact, $templatedata);
         } else if ($type === 'adminnotify') {
-            $this->send_admin_notification($contact, $templatedata, $globals);
+            $this->send_admin_notification($contact, $templatedata);
         } else if ($type === 'reply') {
             $this->send_reply_to_client($contact, $data);
         } else if ($type === 'clientreply') {
@@ -74,14 +69,18 @@ class send_contact_email extends \core\task\adhoc_task {
     /**
      * Send autoreply email to submitter
      */
-    private function send_autoreply($contact, $templatedata, $globals) {
+    private function send_autoreply($contact, $templatedata) {
         global $CFG;
 
         $tplid = (int)get_config('local_moderncommerce', 'contact_autoreply_template');
         $subjectoverride = (string)get_config('local_moderncommerce', 'contact_autoreply_subject');
         $bodyoverride = (string)get_config('local_moderncommerce', 'contact_autoreply_body');
 
-        [$subj, $body] = $this->render_email($tplid, $subjectoverride, $bodyoverride, $templatedata, $globals);
+        [$subj, $body] = \local_moderncommerce\email\template_manager::contact_content(
+            $tplid,
+            $subjectoverride,
+            $bodyoverride
+        );
 
         if (empty($body)) {
             mtrace("Autoreply: No email body to send");
@@ -125,7 +124,7 @@ class send_contact_email extends \core\task\adhoc_task {
     /**
      * Send admin notification email
      */
-    private function send_admin_notification($contact, $templatedata, $globals) {
+    private function send_admin_notification($contact, $templatedata) {
         global $CFG;
 
         $tplid = (int)get_config('local_moderncommerce', 'contact_adminnotify_template');
@@ -143,7 +142,11 @@ class send_contact_email extends \core\task\adhoc_task {
             return;
         }
 
-        [$subj, $body] = $this->render_email($tplid, $subjectoverride, $bodyoverride, $templatedata, $globals);
+        [$subj, $body] = \local_moderncommerce\email\template_manager::contact_content(
+            $tplid,
+            $subjectoverride,
+            $bodyoverride
+        );
 
         if (empty($body)) {
             mtrace("Admin notify: No email body to send");
@@ -319,41 +322,5 @@ class send_contact_email extends \core\task\adhoc_task {
                 mtrace("Failed to send client reply notification to {$email}");
             }
         }
-    }
-
-    /**
-     * Render email subject and body
-     */
-    private function render_email($tplid, $subjectoverride, $bodyoverride, $templatedata, $globals) {
-        $subject = trim($subjectoverride);
-        $body = trim($bodyoverride);
-
-        // If overrides exist, render them directly.
-        if ($body !== '' || $subject !== '') {
-            if (class_exists('\local_moderncommerce\email\placeholder_engine')) {
-                $engine = new \local_moderncommerce\email\placeholder_engine();
-                if ($subject !== '') {
-                    $subject = $engine->substitute_placeholders($subject, $templatedata, $globals);
-                }
-                if ($body !== '') {
-                    $body = $engine->substitute_placeholders($body, $templatedata, $globals);
-                }
-            }
-            return [$subject, $body];
-        }
-
-        // Otherwise, if a template id is selected, load and render it.
-        if (!empty($tplid) && class_exists('\local_moderncommerce\email\template_manager')) {
-            $manager = new \local_moderncommerce\email\template_manager();
-            $template = $manager->get_template_by_id($tplid);
-            if ($template && (!isset($template->status) || $template->status === 'active')) {
-                $engine = new \local_moderncommerce\email\placeholder_engine();
-                $subject = $engine->substitute_placeholders((string)$template->subject, $templatedata, $globals);
-                $body = $engine->substitute_placeholders((string)$template->body, $templatedata, $globals);
-                return [$subject, $body];
-            }
-        }
-
-        return [null, null];
     }
 }

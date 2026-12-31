@@ -157,7 +157,16 @@ class process_expired extends \core\task\scheduled_task {
             return null;
         }
 
-        return local_moderncommerce_subscription_prepare_placeholders($subscription, $plan, $user);
+        $data = local_moderncommerce_subscription_prepare_placeholders($subscription, $plan, $user);
+        $data['courses_list'] = $DB->get_fieldset_sql(
+            "SELECT DISTINCT c.fullname
+               FROM {local_moderncommerce_subscription_access} sa
+               JOIN {course} c ON c.id = sa.courseid
+              WHERE sa.subscriptionid = :subscriptionid
+           ORDER BY c.fullname",
+            ['subscriptionid' => $subscription->id]
+        );
+        return $data;
     }
 
     /**
@@ -166,12 +175,22 @@ class process_expired extends \core\task\scheduled_task {
      * @param object $subscription Subscription record.
      */
     private function send_grace_notification(object $subscription): void {
+        global $DB;
+
         $placeholders = $this->placeholders_for($subscription);
         if ($placeholders === null) {
             return;
         }
 
-        $placeholders['grace_end_date'] = userdate($subscription->grace_end_date);
+        // The task selected this record before enter_grace_period() set its new end date.
+        $graceend = $DB->get_field(
+            'local_moderncommerce_user_subscriptions',
+            'grace_end_date',
+            ['id' => $subscription->id],
+            MUST_EXIST
+        );
+        $placeholders['grace_end_date'] = userdate($graceend);
+        $placeholders['days_remaining'] = max(0, ceil(($graceend - time()) / DAYSECS));
         $placeholders['renew_url'] = (new \moodle_url('/local/moderncommerce/learner/subscription.php', [
             'id' => $subscription->id,
         ]))->out(false);

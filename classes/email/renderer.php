@@ -46,13 +46,7 @@ class renderer {
      */
     public static function default_shell(): string {
         $defaults = \local_moderncommerce\branding::get_defaults();
-        $primary = \local_moderncommerce\branding::sanitize_field(
-            'colour',
-            (string) get_config(self::COMPONENT, 'brand_primary')
-        );
-        if ($primary === '') {
-            $primary = (string) ($defaults['brand_primary'] ?? '#0f6cbf');
-        }
+        $primary = self::primary_colour();
         $secondary = \local_moderncommerce\branding::sanitize_field(
             'colour',
             (string) get_config(self::COMPONENT, 'brand_secondary')
@@ -91,7 +85,7 @@ class renderer {
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td>
-                    <img src="{logo}" alt="{sitename}" style="max-width:180px; max-height:56px; height:auto; border:0;">
+                    <img src="{logo}" alt="{sitename}" style="width:100%; max-width:180px; max-height:56px; height:auto; border:0;">
                   </td>
                   <td align="right" style="font-size:16px; font-weight:700;">{sitename}</td>
                 </tr>
@@ -99,13 +93,14 @@ class renderer {
             </td>
           </tr>
           <tr>
-            <td style="padding:28px; font-size:16px; line-height:1.6;">
+            <td style="padding:28px; font-size:16px; line-height:1.6; overflow-wrap:anywhere;">
               {content_html}
               {unsubscribe_html}
             </td>
           </tr>
           <tr>
-            <td style="padding:20px 28px; background:#f9fafb; color:#6b7280; font-size:13px; line-height:1.5;">
+            <td style="padding:20px 28px; background:#f9fafb; color:#6b7280;
+                       font-size:13px; line-height:1.5; overflow-wrap:anywhere;">
               <p style="margin:0 0 6px 0;">This message was sent by {sitename}.</p>
               <p style="margin:0;">
                 <a href="{siteurl}" style="color:$primary;">{siteurl}</a> |
@@ -233,6 +228,21 @@ HTML;
         $body = (string) ($template->body ?? '');
         $marketing = ($template->template_type ?? '') === 'marketing';
 
+        // Keep customised messages intact. Built-in offers require a code before advertising a discount.
+        $key = $template->template_key ?? '';
+        $offers = [
+            'moderncommerce_cart_abandoned_72h' => 'coupon_code',
+            'modernsubscription_winback' => 'winback_coupon',
+        ];
+        if (isset($offers[$key]) && trim((string)($data[$offers[$key]] ?? '')) === '') {
+            $prefix = 'emailtpl_' . $key;
+            if (trim($body) === trim(get_string($prefix . '_body', self::COMPONENT))) {
+                $body = get_string($prefix . '_nocode_body', self::COMPONENT);
+                if ($subject === get_string($prefix . '_subject', self::COMPONENT)) {
+                    $subject = get_string($prefix . '_nocode_subject', self::COMPONENT);
+                }
+            }
+        }
         return self::render_subject_body($subject, $body, $data, $options + [
             'marketing' => $marketing,
         ]);
@@ -248,10 +258,20 @@ HTML;
      * @return array{subject:string,html:string,plain:string,body:string}
      */
     public static function render_subject_body(string $subject, string $body, array $data = [], array $options = []): array {
-        $defaults = placeholder_engine::get_global_placeholder_values();
+        $data += placeholder_engine::get_global_placeholder_values();
+        $data += [
+            'business_name' => $data['sitename'],
+            'my_courses_url' => $data['my_courses_link'] ?? $data['siteurl'] . '/my/',
+            'payment_method' => $data['refund_method'] ?? '',
+        ];
+        $data['support_email'] = ($data['support_email'] ?? '') ?: $data['supportemail'];
+        $data['my_courses_link'] = $data['my_courses_link'] ?? $data['my_courses_url'];
+        $data['organisation_name'] = ($data['organisation_name'] ?? '') ?: $data['sitename'];
         $engine = new placeholder_engine();
-        $subject = $engine->substitute_placeholders($subject, $data, $defaults);
-        $inner = $engine->substitute_placeholders($body, $data, $defaults);
+        $subject = $engine->substitute_placeholders($subject, $data, [], true);
+        $subject = html_entity_decode(strip_tags($subject), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $subject = trim(preg_replace('/[\r\n]+/', ' ', $subject));
+        $inner = self::inline_buttons($engine->render_html($body, $data));
 
         $applyshell = $options['applyshell'] ?? true;
         $html = $applyshell ? self::render_shell($inner, $data, !empty($options['marketing']), $options['shell'] ?? null) : $inner;
@@ -288,17 +308,57 @@ HTML;
             $shell = self::default_shell();
         }
 
+        // Installations can have an earlier copy of the default shell saved in their settings.
+        $shell = str_replace([
+            'padding:28px; font-size:16px; line-height:1.6;"',
+            'color:#6b7280; font-size:13px; line-height:1.5;"',
+            'style="max-width:180px; max-height:56px; height:auto; border:0;"',
+        ], [
+            'padding:28px; font-size:16px; line-height:1.6; overflow-wrap:anywhere;"',
+            'color:#6b7280; font-size:13px; line-height:1.5; overflow-wrap:anywhere;"',
+            'style="width:100%; max-width:180px; max-height:56px; height:auto; border:0;"',
+        ], $shell);
         $unsubscribehtml = self::unsubscribe_html($data, $marketing);
         if ($unsubscribehtml !== '' && strpos($shell, '{unsubscribe_html}') === false) {
             $contenthtml .= $unsubscribehtml;
         }
 
         $engine = new placeholder_engine();
-        $rendered = $engine->substitute_placeholders($shell, $data, placeholder_engine::get_global_placeholder_values());
-        $rendered = str_replace('{content_html}', $contenthtml, $rendered);
-        $rendered = str_replace('{unsubscribe_html}', $unsubscribehtml, $rendered);
+        return $engine->render_html($shell, $data + placeholder_engine::get_global_placeholder_values(), [
+            'content_html' => $contenthtml,
+            'unsubscribe_html' => $unsubscribehtml,
+        ]);
+    }
 
-        return $rendered;
+    /**
+     * Return the validated primary brand colour for links and buttons.
+     */
+    private static function primary_colour(): string {
+        $colour = \local_moderncommerce\branding::sanitize_field(
+            'colour',
+            (string) get_config(self::COMPONENT, 'brand_primary')
+        );
+        return $colour ?: (\local_moderncommerce\branding::get_defaults()['brand_primary'] ?? '#0f6cbf');
+    }
+
+    /**
+     * Keep action buttons usable when a mail client discards the document head.
+     *
+     * @param string $html Rendered content.
+     * @return string
+     */
+    private static function inline_buttons(string $html): string {
+        return preg_replace_callback('~<a\b[^>]*>~i', static function ($match) {
+            $tag = $match[0];
+            if (
+                preg_match('~\sstyle\s*=~i', $tag) || !preg_match('~\sclass=["\x27]([^"\x27]*)~i', $tag, $classes)
+                    || !array_intersect(preg_split('/\s+/', $classes[1]), ['mc-button', 'mc-email-button', 'btn'])
+            ) {
+                return $tag;
+            }
+            return substr($tag, 0, -1) . ' style="display:inline-block;padding:12px 20px;background-color:'
+                . self::primary_colour() . ';color:#ffffff !important;text-decoration:none;border-radius:6px;font-weight:700;">';
+        }, $html);
     }
 
     /**

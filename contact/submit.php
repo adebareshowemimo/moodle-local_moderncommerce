@@ -115,42 +115,6 @@ $templatedata = [
     'submitted_at' => userdate(time()),
 ];
 
-$globals = class_exists('\local_moderncommerce\email\placeholder_engine')
-    ? \local_moderncommerce\email\placeholder_engine::get_global_placeholder_values()
-    : [];
-
-// Helper to render subject/body either from overrides or selected template id.
-$renderemail = function ($tplid, $subjectoverride, $bodyoverride) use ($templatedata, $globals) {
-    $subject = trim((string)$subjectoverride);
-    $body = trim((string)$bodyoverride);
-
-    // If overrides exist, render them directly.
-    if ($body !== '' || $subject !== '') {
-        $engine = new \local_moderncommerce\email\placeholder_engine();
-        if ($subject !== '') {
-            $subject = $engine->substitute_placeholders($subject, $templatedata, $globals);
-        }
-        if ($body !== '') {
-            $body = $engine->substitute_placeholders($body, $templatedata, $globals);
-        }
-        return [$subject, $body];
-    }
-
-    // Otherwise, if a template id is selected, load and render it.
-    if (!empty($tplid)) {
-        $manager = new \local_moderncommerce\email\template_manager();
-        $template = $manager->get_template_by_id($tplid);
-        if ($template && (!isset($template->status) || $template->status === 'active')) {
-            $engine = new \local_moderncommerce\email\placeholder_engine();
-            $subject = $engine->substitute_placeholders((string)$template->subject, $templatedata, $globals);
-            $body = $engine->substitute_placeholders((string)$template->body, $templatedata, $globals);
-            return [$subject, $body];
-        }
-    }
-
-    return [null, null];
-};
-
 // Autoreply to submitter.
 $autoreplyenabled = get_config('local_moderncommerce', 'contact_autoreply_enabled');
 if ($autoreplyenabled !== '0' && class_exists('\local_moderncommerce\api\email_api')) {
@@ -173,7 +137,11 @@ if ($autoreplyenabled !== '0' && class_exists('\local_moderncommerce\api\email_a
     $user->username = 'contact_' . time();
 
     try {
-        [$subj, $body] = $renderemail($autoreplytplid, $autoreplysubject, $autoreplybody);
+        [$subj, $body] = \local_moderncommerce\email\template_manager::contact_content(
+            $autoreplytplid,
+            $autoreplysubject,
+            $autoreplybody
+        );
         if (!empty($body)) {
             $fromuser = \core_user::get_noreply_user();
             \local_moderncommerce\api\email_api::send_subject_body(
@@ -220,7 +188,11 @@ if ($adminnotifyenabled !== '0' && !empty($recipients) && class_exists('\local_m
         $adminuser->username = 'admin_notify_' . time();
 
         try {
-            [$subj, $body] = $renderemail($admintplid, $adminsubject, $adminbody);
+            [$subj, $body] = \local_moderncommerce\email\template_manager::contact_content(
+                $admintplid,
+                $adminsubject,
+                $adminbody
+            );
             if (!empty($body)) {
                 $fromuser = \core_user::get_noreply_user();
                 \local_moderncommerce\api\email_api::send_subject_body(

@@ -31,7 +31,6 @@
 namespace local_moderncommerce\subscription\services;
 
 use local_moderncommerce\api\email_api;
-use local_moderncommerce\email\placeholder_engine;
 
 /**
  * Template-driven mailer for subscription lifecycle events.
@@ -50,7 +49,7 @@ class email_service {
         'recurring_renewal_success' => 'modernsubscription_renewal_success',
         'payment_failed' => 'modernsubscription_payment_failed',
         'subscription_suspended_payment' => 'modernsubscription_suspended_payment',
-        'upcoming_billing' => 'modernsubscription_upcoming_billing',
+        'upcoming_billing' => 'modernsubscription_billing_upcoming',
         'grace_ending' => 'modernsubscription_grace_ending',
     ];
 
@@ -76,19 +75,31 @@ class email_service {
             return false;
         }
 
-        // Global placeholders (site name, support address, logo) always apply.
-        $data = array_merge(placeholder_engine::get_global_placeholder_values(), $data);
-        if (empty($data['student_fullname'])) {
-            $data['student_fullname'] = fullname($user);
-        }
+        // Preserve the task's original names for existing custom messages, alongside the catalog names.
+        $data += [
+            'firstname' => $user->firstname,
+            'lastname' => $user->lastname,
+            'fullname' => fullname($user),
+            'student_fullname' => fullname($user),
+            'email' => $user->email,
+            'username' => $user->username,
+            'plan_price' => trim(($data['currency'] ?? '') . ' ' . ($data['amount'] ?? '')),
+            'price' => $data['amount'] ?? '',
+            'next_billing_date' => $data['next_date'] ?? $data['billing_date'] ?? $data['trial_end_date'] ?? '',
+            'subscription_enddate' => $data['next_date'] ?? '',
+            'my_subscription_url' => $data['subscription_url'] ?? '',
+            'renewal_url' => $data['subscribe_url'] ?? '',
+            'update_payment_url' => $data['update_url'] ?? $data['convert_url'] ?? $data['reactivate_url']
+                ?? $data['subscription_url'] ?? '',
+        ];
+        $data['subscription_url'] = $data['subscription_url'] ?? $data['update_payment_url'];
 
         $support = \core_user::get_support_user();
 
         // Custom subject/body written by the admin wins over the seeded template.
         if ($template && (int) ($template->use_custom_message ?? 0) === 1 && !empty($template->custom_message)) {
-            $engine = new placeholder_engine();
-            $subject = $engine->substitute_placeholders((string) ($template->custom_subject ?? ''), $data);
-            $body = $engine->substitute_placeholders((string) $template->custom_message, $data);
+            $subject = (string) ($template->custom_subject ?? '');
+            $body = (string) $template->custom_message;
 
             if (trim($subject) === '') {
                 $subject = get_string('subscriptions', 'local_moderncommerce');

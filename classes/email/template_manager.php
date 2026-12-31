@@ -235,6 +235,27 @@ class template_manager {
     }
 
     /**
+     * Resolve contact overrides and template defaults without expanding submitted text twice.
+     *
+     * @param int $id Selected template ID.
+     * @param string $subject Subject override.
+     * @param string $body Body override.
+     * @return string[] Raw subject and body for the shared mail renderer.
+     */
+    public static function contact_content(int $id, string $subject, string $body): array {
+        $subject = trim($subject);
+        $body = trim($body);
+        if ($id > 0 && ($subject === '' || $body === '')) {
+            $template = (new self())->get_template_by_id($id);
+            if ($template && $template->status === 'active') {
+                $subject = $subject !== '' ? $subject : (string)$template->subject;
+                $body = $body !== '' ? $body : (string)$template->body;
+            }
+        }
+        return [$subject, $body];
+    }
+
+    /**
      * Get template by ID.
      *
      * @param int $templateid Template ID.

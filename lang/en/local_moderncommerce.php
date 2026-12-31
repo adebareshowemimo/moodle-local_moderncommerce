@@ -1266,6 +1266,12 @@ $string['emailtpl_moderncommerce_cart_abandoned_72h_body'] = '<p>Hi {firstname},
 <p><a class="mc-button" href="{cart_url}">Apply my code &amp; enroll</a></p>
 <p>The hardest part of any goal is starting. Today\'s a good day to.</p>';
 $string['emailtpl_moderncommerce_cart_abandoned_72h_name'] = 'Abandoned Cart — 72 hours';
+$string['emailtpl_moderncommerce_cart_abandoned_72h_nocode_body'] = '<p>Hi {firstname},</p>
+<p>These courses are still in your cart. You can review your order whenever you are ready.</p>
+<ul>{cart_items}</ul>
+<p><strong>Cart total: {cart_total}</strong></p>
+<p><a class="mc-button" href="{cart_url}">Return to my cart</a></p>';
+$string['emailtpl_moderncommerce_cart_abandoned_72h_nocode_subject'] = 'Your saved courses are still in your cart';
 $string['emailtpl_moderncommerce_cart_abandoned_72h_subject'] = 'A little something to help you start 🎟️';
 $string['emailtpl_moderncommerce_certificate_expiring_body'] = '<p>Hi {firstname},</p>
 <p>Your <strong>{certificate_name}</strong> is due to expire on <strong>{certificate_expiry}</strong>. To keep it valid and current, you\'ll want to recertify before then.</p>
@@ -1652,6 +1658,10 @@ $string['emailtpl_modernsubscription_winback_body'] = '<p>Hi {firstname},</p>
 <p>To make it easy, here\'s <strong>{winback_discount} off</strong> when you restart with code <strong>{winback_coupon}</strong>.</p>
 <p><a class="mc-button" href="{reactivate_url}">Restart and save {winback_discount}</a></p>';
 $string['emailtpl_modernsubscription_winback_name'] = 'Win-back / Re-engagement';
+$string['emailtpl_modernsubscription_winback_nocode_body'] = '<p>Hi {firstname},</p>
+<p>Ready to continue learning? You can review your subscription and restart when it suits you.</p>
+<p><a class="mc-button" href="{reactivate_url}">Review my subscription</a></p>';
+$string['emailtpl_modernsubscription_winback_nocode_subject'] = 'Ready to continue learning?';
 $string['emailtpl_modernsubscription_winback_subject'] = 'Your courses miss you — {winback_discount} off';
 $string['emailtpl_ops_churn_alert_body'] = '<ul>
   <li><strong>Customer:</strong> {customer_name}</li>

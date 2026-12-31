@@ -383,37 +383,17 @@ class notification_service {
         $subscription = $DB->get_record('local_moderncommerce_user_subscriptions', ['id' => $subscriptionid], '*', MUST_EXIST);
         $plan = $DB->get_record('local_moderncommerce_subscription_plans', ['id' => $subscription->planid], '*', MUST_EXIST);
 
-        // Build courses list as a single placeholder string.
-        $courselist = '';
-        if (!empty($courseids)) {
-            $courses = $DB->get_records_list('course', 'id', $courseids, 'fullname ASC', 'id, fullname');
-            foreach ($courses as $c) {
-                $courselist .= "- " . format_string($c->fullname) . "\n";
-            }
-        }
-
-        $globals = \local_moderncommerce\email\placeholder_engine::get_global_placeholder_values();
-        $data = array_merge($globals, [
+        $courselist = self::build_course_list($courseids);
+        $data = self::build_placeholder_data($user, $subscription, $plan, $courselist) + [
             'emailsummary_greeting' => get_string('emailsummary_greeting', 'local_moderncommerce', fullname($user)),
             'emailsummary_intro' => $courselist
                 ? get_string('emailsummary_intro', 'local_moderncommerce')
                 : get_string('emailsummary_nocourses', 'local_moderncommerce'),
             'emailsummary_footer' => get_string('emailsummary_footer', 'local_moderncommerce'),
-            'student_fullname' => fullname($user),
-            'plan_name' => format_string($plan->name),
-            'billing_cycle' => $plan->billing_cycle,
-            'trial_days' => (int)($plan->trial_days ?? 0),
-            'subscription_enddate' => userdate($subscription->end_date),
-            'courses_list' => $courselist,
-        ]);
-        // If local record requests custom message, render placeholders directly.
+        ];
         if ($localtpl && (int)$localtpl->use_custom_message === 1 && !empty($localtpl->custom_message)) {
-            $engine = new \local_moderncommerce\email\placeholder_engine();
-            $subject = $engine->substitute_placeholders(
-                $localtpl->custom_subject ?? get_string('emailsummary_subject', 'local_moderncommerce'),
-                $data
-            );
-            $body = $engine->substitute_placeholders($localtpl->custom_message, $data);
+            $subject = $localtpl->custom_subject ?? get_string('emailsummary_subject', 'local_moderncommerce');
+            $body = $localtpl->custom_message;
             return \local_moderncommerce\api\email_api::send_subject_body(
                 $user,
                 $subject,
@@ -472,29 +452,10 @@ class notification_service {
 
         // Get current accessible courses for this user.
         $courseids = access_service::get_user_accessible_courses($userid);
-        $courselist = '';
-        if (!empty($courseids)) {
-            $courses = $DB->get_records_list('course', 'id', $courseids, 'fullname ASC', 'id, fullname');
-            foreach ($courses as $c) {
-                $courselist .= "- " . format_string($c->fullname) . "\n";
-            }
-        }
-
-        $globals = \local_moderncommerce\email\placeholder_engine::get_global_placeholder_values();
-        $data = array_merge($globals, [
-            'student_fullname' => fullname($user),
-            'plan_name' => format_string($plan->name),
-            'billing_cycle' => $plan->billing_cycle,
-            'subscription_enddate' => userdate($subscription->end_date),
-            'courses_list' => $courselist,
-        ]);
+        $data = self::build_placeholder_data($user, $subscription, $plan, self::build_course_list($courseids));
         if ($localtpl && (int)$localtpl->use_custom_message === 1 && !empty($localtpl->custom_message)) {
-            $engine = new \local_moderncommerce\email\placeholder_engine();
-            $subject = $engine->substitute_placeholders(
-                $localtpl->custom_subject ?? get_string('emailsummary_subject', 'local_moderncommerce'),
-                $data
-            );
-            $body = $engine->substitute_placeholders($localtpl->custom_message, $data);
+            $subject = $localtpl->custom_subject ?? get_string('emailsummary_subject', 'local_moderncommerce');
+            $body = $localtpl->custom_message;
             return \local_moderncommerce\api\email_api::send_subject_body(
                 $user,
                 $subject,
@@ -802,7 +763,7 @@ class notification_service {
         $suburl = (new \moodle_url('/local/moderncommerce/learner/subscription.php', ['id' => $subscriptionid]))->out(false);
         $price = (float) ($plan->price ?? 0);
         if (class_exists('\local_moderncommerce\services\pricing_service')) {
-            $planprice = \local_moderncommerce\services\pricing_service::format_price($price);
+            $planprice = \local_moderncommerce\services\pricing_service::format_price($price, $plan->currency ?? null);
         } else {
             $planprice = trim(($plan->currency ?? '') . ' ' . number_format($price, 2));
         }
@@ -931,9 +892,8 @@ class notification_service {
         $defaultkey = $types[$templatetype]['key'] ?? null;
 
         if ($localtpl && (int)$localtpl->use_custom_message === 1 && !empty($localtpl->custom_message)) {
-            $engine = new \local_moderncommerce\email\placeholder_engine();
-            $subject = $engine->substitute_placeholders($localtpl->custom_subject ?? '', $data);
-            $body = $engine->substitute_placeholders($localtpl->custom_message, $data);
+            $subject = $localtpl->custom_subject ?? '';
+            $body = $localtpl->custom_message;
             return \local_moderncommerce\api\email_api::send_subject_body(
                 $user,
                 $subject,

@@ -43,6 +43,43 @@ class guest_checkout_service {
     }
 
     /**
+     * Does a guest access email cover this specific Moodle enrolment?
+     *
+     * Also used by the optional enrolment notifier after the enrolment event has been processed.
+     * Match the grant, not just the buyer, so later unrelated enrolments still get their welcome.
+     *
+     * @param int $userid Enrolled learner.
+     * @param int $courseid Purchased course.
+     * @param int $userenrolmentid Moodle user_enrolments ID.
+     * @param int|null $orderid Exact order when called by the commerce observer.
+     * @return bool
+     */
+    public static function covers_enrolment_email(
+        int $userid,
+        int $courseid,
+        int $userenrolmentid,
+        ?int $orderid = null
+    ): bool {
+        global $DB;
+
+        $sql = "SELECT g.newaccount
+                  FROM {local_moderncommerce_entitlements} e
+                  JOIN {local_moderncommerce_guestpay} g ON g.orderid = e.orderid AND g.userid = e.userid
+                 WHERE e.userid = :userid AND e.courseid = :courseid AND e.userenrolmentid = :ueid
+                       AND g.status IN ('paid', 'fulfilled')";
+        $params = ['userid' => $userid, 'courseid' => $courseid, 'ueid' => $userenrolmentid];
+        if ($orderid !== null) {
+            $sql .= ' AND e.orderid = :orderid';
+            $params['orderid'] = $orderid;
+        }
+        $guest = $DB->get_record_sql($sql, $params, IGNORE_MULTIPLE);
+        // Existing accounts receive a claim link. For new accounts honour the welcome delivery switch.
+        return $guest && (!$guest->newaccount || \local_moderncommerce\email\notification_catalog::is_enabled(
+            \local_moderncommerce\email\commerce_seed::GUEST_WELCOME
+        ));
+    }
+
+    /**
      * Replace a stale session destination during a paid guest's first native password setup.
      *
      * @param object $user User whose reset token core has validated.
@@ -618,7 +655,8 @@ class guest_checkout_service {
                     $record->gateway ?? 'stripe',
                     (array)$snapshot->billing,
                     $snapshot->items,
-                    $totals
+                    $totals,
+                    verifiedguestpayment: true
                 );
                 $record->orderid = $order->id;
                 $record->status = 'paid';
@@ -710,7 +748,7 @@ class guest_checkout_service {
                 $sent = email_to_user(
                     $user,
                     \core_user::get_support_user(),
-                    html_entity_decode($mail['subject'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                    $mail['subject'],
                     $mail['plain'],
                     $mail['html']
                 );
@@ -731,7 +769,7 @@ class guest_checkout_service {
                 $user,
                 \core_user::get_support_user(),
                 get_string('guestcheckoutemailsubject', 'local_moderncommerce'),
-                get_string('guestcheckoutemailbody', 'local_moderncommerce', $url->out(false))
+                str_replace('\n', "\n", get_string('guestcheckoutemailbody', 'local_moderncommerce', $url->out(false)))
             );
         }
         if (!$sent) {

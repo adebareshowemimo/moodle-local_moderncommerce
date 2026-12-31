@@ -1012,6 +1012,9 @@ class admin_external extends external_api {
     private static function sample_data(): array {
         global $CFG, $USER;
 
+        $today = userdate(time());
+        $nextweek = userdate(time() + 7 * DAYSECS);
+        $nextmonth = userdate(time() + 30 * DAYSECS);
         $sample = [
             // Preview links never generate or expose a real password-setting token.
             'password_request_url' => (new \moodle_url('/local/moderncommerce/guest_access.php'))->out(false),
@@ -1039,10 +1042,10 @@ class admin_external extends external_api {
             'order_number' => 'ORD-2026-001234',
             'order_date' => userdate(time()),
             'order_status' => 'paid',
-            'order_total' => '15,999.00',
-            'subtotal' => '15,000.00',
-            'discount' => '500.00',
-            'tax' => '499.00',
+            'order_total' => '$64.99',
+            'subtotal' => '$64.99',
+            'discount' => '$0.00',
+            'tax' => '$0.00',
             'currency' => 'USD',
             'payment_method' => 'Stripe',
             'plan_name' => 'Pro Plan',
@@ -1050,13 +1053,92 @@ class admin_external extends external_api {
             'trial_days' => 7,
             'subscription_startdate' => userdate(time()),
             'subscription_enddate' => userdate(time() + (30 * DAYSECS)),
-            'courses_list' => implode("\n", [
-                '- Introduction to Project Management',
-                '- Advanced Excel for Data Analysis',
-                '- Communication Skills Masterclass',
-            ]),
+            'courses_list' => [
+                ['name' => 'Introduction to Project Management', 'price' => '$39.99'],
+                ['name' => 'Communication Skills', 'price' => '$25.00'],
+            ],
+            'enrollment_date' => $today,
+            'refund_date' => $today,
+            'refund_amount' => '$64.99',
+            'refund_reference' => 'REF-1234',
+            'refund_reason' => 'Duplicate order',
+            'cart_items' => ['Introduction to Project Management', 'Communication Skills'],
+            'cart_items_count' => 2,
+            'cart_total' => '$64.99',
+            'subject' => 'Course access',
+            'message' => "Thank you for the course.\nWhere can I find my certificate?",
+            'coupon_code' => 'LEARN20',
+            'coupon_expiry' => $nextweek,
+            'discount_percent' => '20%',
+            'program_name' => 'Leadership Skills',
+            'completed_courses' => 2,
+            'average_grade' => '95%',
+            'completion_date' => $today,
+            'access_enddate' => $nextweek,
+            'certificate_name' => 'Certificate of Completion',
+            'certificate_expiry' => $nextmonth,
+            'student_fullname' => fullname($USER),
+            'emailsummary_greeting' => get_string('emailsummary_greeting', 'local_moderncommerce', fullname($USER)),
+            'emailsummary_intro' => get_string('emailsummary_intro', 'local_moderncommerce'),
+            'emailsummary_footer' => get_string('emailsummary_footer', 'local_moderncommerce'),
+            'trial_end_date' => $nextweek,
+            'plan_price' => '$29.00',
+            'price' => '29.00',
+            'next_billing_date' => $nextmonth,
+            'days_remaining' => 7,
+            'days_extended' => 30,
+            'old_plan_name' => 'Starter',
+            'new_plan_name' => 'Pro Plan',
+            'effective_date' => $nextmonth,
+            'winback_discount' => '20%',
+            'winback_coupon' => 'RETURN20',
+            'invoice_number' => 'INV-1234',
+            'invoice_duedate' => $nextweek,
+            'invoice_total' => '$64.99',
+            'organisation_name' => 'Example Company',
+            'key_count' => 10,
+            'key_code' => 'SAMPLE-KEY',
+            'key_target_name' => 'Introduction to Project Management',
+            'key_expiry' => $nextweek,
+            'seats_total' => 10,
+            'seats_used' => 9,
+            'seats_remaining' => 1,
+            'product_name' => 'Introduction to Project Management',
+            'old_price' => '$50.00',
+            'new_price' => '$40.00',
+            'promo_end_date' => $nextweek,
+            'customer_name' => 'Jane Doe',
+            'period_label' => 'Last week',
+            'revenue_total' => '$500.00',
+            'orders_count' => 10,
+            'refunds_count' => 1,
+            'new_subs_count' => 4,
+            'churn_count' => 1,
+            'churned_plan' => 'Pro Plan',
+            'gateway_name' => 'Stripe',
+            'error_detail' => 'Card declined',
+            'failed_count' => 2,
+            'upcoming_renewals_count' => 3,
+            'upcoming_renewals_value' => '$87.00',
+            'mrr_total' => '$290.00',
         ];
 
-        return array_merge(placeholder_engine::get_global_placeholder_values(), $sample);
+        // Supply inert sample destinations for actions that require a specific order, account or signed URL.
+        foreach (
+            [
+            'order_view_link', 'cart_url', 'checkout_url', 'retry_payment_url', 'my_courses_url', 'catalog_url',
+            'program_url', 'certificate_url', 'renew_url', 'my_subscription_url', 'subscription_url', 'update_payment_url',
+            'renewal_url', 'invoice_url', 'reactivate_url', 'pay_invoice_url', 'invoice_pdf_url', 'keys_csv_url',
+            'manager_dashboard_url', 'redeem_url', 'product_url', 'admin_order_url', 'ops_report_url', 'admin_dashboard_url',
+            'unsubscribe_url',
+            ] as $key
+        ) {
+            $sample[$key] = 'https://example.invalid/preview/' . $key;
+        }
+        $sample += placeholder_engine::get_global_placeholder_values();
+        $sample['business_name'] = $sample['sitename'];
+        $sample['support_email'] = $sample['supportemail'];
+        $sample['my_courses_link'] = $sample['my_courses_url'];
+        return $sample;
     }
 }

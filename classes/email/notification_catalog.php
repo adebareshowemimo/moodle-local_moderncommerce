@@ -51,11 +51,20 @@ class notification_catalog {
      */
     public static function types(): array {
         $types = self::legacy_types();
-        $legacytemplatekeys = array_values(self::LEGACY_TEMPLATE_KEYS);
+        $legacytemplatekeys = array_flip(self::LEGACY_TEMPLATE_KEYS);
 
         foreach (commerce_seed::definitions() as $definition) {
             $templatekey = (string) ($definition['template_key'] ?? '');
-            if ($templatekey === '' || in_array($templatekey, $legacytemplatekeys, true)) {
+            if (isset($legacytemplatekeys[$templatekey])) {
+                $key = $legacytemplatekeys[$templatekey];
+                $tokens = self::placeholder_list($definition['placeholders'] ?? '[]');
+                $types[$key]['placeholders'] = implode(', ', array_unique(array_merge(
+                    explode(', ', $types[$key]['placeholders']),
+                    explode(', ', $tokens)
+                )));
+                continue;
+            }
+            if ($templatekey === '') {
                 continue;
             }
 

@@ -145,7 +145,7 @@ class set_invoice_status extends external_api {
 
         $total = (float) ($invoice->total ?? ($invoice->amount ?? 0));
         if (class_exists('\local_moderncommerce\services\pricing_service')) {
-            $totaldisplay = \local_moderncommerce\services\pricing_service::format_price($total);
+            $totaldisplay = \local_moderncommerce\services\pricing_service::format_price($total, $invoice->currency ?? null);
         } else {
             $totaldisplay = number_format($total, 2);
         }
@@ -158,11 +158,12 @@ class set_invoice_status extends external_api {
             ->placeholders([
                 'invoice_number' => $invoice->invoicenumber ?? ('#' . $invoice->id),
                 'invoice_total' => $totaldisplay,
-                'invoice_duedate' => !empty($invoice->duedate) ? userdate($invoice->duedate) : '',
+                'invoice_duedate' => !empty($invoice->duedate) ? userdate($invoice->duedate)
+                    : get_string('notprovided', 'local_moderncommerce'),
                 'pay_invoice_url' => $invoiceurl,
                 'invoice_url' => $invoiceurl,
                 'invoice_pdf_url' => $invoiceurl,
-                'organisation_name' => '',
+                'organisation_name' => $invoice->organisation_name ?? '',
             ])
             ->context_url($invoiceurl)
             ->related((int) $invoice->id);
